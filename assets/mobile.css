@@ -10,6 +10,7 @@
 .trust-logo img{display:block;width:auto;max-width:100%;}
 .trust-logo .tl-carewell{height:32px;}
 .trust-logo .tl-neuchatel{height:40px;}
+.trust-logo .tl-neo{height:36px;}
 
 /* « .section » remettait les marges latérales de « .wrap » à zéro : sur tablette, le contenu collait aux bords */
 @media(max-width:1264px){
@@ -114,6 +115,7 @@
   .trust-logo{flex:1 1 0;width:auto;min-width:0;height:64px;padding:10px 14px;border-radius:16px;}
   .trust-logo .tl-carewell{height:auto;width:100%;max-width:128px;}
   .trust-logo .tl-neuchatel{height:auto;width:100%;max-width:124px;}
+  .trust-logo .tl-neo{height:auto;width:100%;max-width:124px;}
 
   /* méthode */
   .journey-intro{padding:0 22px;}
