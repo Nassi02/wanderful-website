@@ -160,3 +160,31 @@
   .foot-grid>:first-child{grid-column:1 / -1;}
   .foot-col a{font-size:14px;margin-bottom:9px;}
 }
+
+/* ═════════ Accueil plus sobre (nov. 2026) ═════════ */
+.stats .stat .ico{display:none;}
+
+@media(max-width:560px){
+  /* hero : blob plus discret, le titre et le bouton visibles dès l'arrivée */
+  .hero-visual{margin:-10px 0 -6px;}
+  .hero-visual img{width:min(82%,330px);left:calc(50% - min(60%,241px));}
+  .h1-kicker{margin-bottom:8px;}
+  .hero .social-row{display:none;}
+  .hero-chips{margin-top:18px;}
+
+  /* services : titre + lien, sans paragraphe — liste rapide à parcourir */
+  .grid-3{gap:10px;}
+  .card-fx,.grid-3 .card-mth{--gs:64px;padding:12px 16px 12px 10px;gap:14px;border-radius:18px;}
+  .card-fx p,.grid-3 .card-mth p{display:none;}
+  .card-fx h3,.grid-3 .card-mth h3{font-size:16.5px;margin-bottom:2px;}
+  .card-fx .cmore{margin-top:2px;}
+
+  /* approche : sans l'image décorative ni le double bouton */
+  .feature .media{display:none;}
+  .feature .btn-ia{display:none;}
+
+  /* boutons flottants plus discrets */
+  .wfc-launch{width:52px!important;height:52px!important;bottom:14px!important;right:14px!important;}
+  .wfc-launch svg{width:23px!important;height:23px!important;}
+  .wf-lang-bar{left:12px!important;bottom:14px!important;max-width:calc(100vw - 92px);font-size:13px!important;padding:8px 10px!important;}
+}

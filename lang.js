@@ -75,4 +75,9 @@
   bar.querySelector("a").addEventListener("click", function () { store(other); });
   bar.querySelector("button").addEventListener("click", function () { store(cur); bar.remove(); });
   setTimeout(function () { document.body.appendChild(bar); requestAnimationFrame(function () { bar.classList.add("on"); }); }, 1200);
+  // téléphone : le bandeau disparaît dès qu'on fait défiler (sans mémoriser le choix)
+  if (window.matchMedia && matchMedia("(max-width:560px)").matches) {
+    var hideOnScroll = function () { if (window.scrollY > 400) { bar.remove(); window.removeEventListener("scroll", hideOnScroll); } };
+    window.addEventListener("scroll", hideOnScroll, { passive: true });
+  }
 })();
