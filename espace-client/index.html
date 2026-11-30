@@ -1020,7 +1020,8 @@ async function bootApp(){
     renderSwitcher();
     document.getElementById('switcherWrap').classList.remove('hidden');
     const _igc=igReturnClient();
-    await selectClient((_igc&&state.allClients.some(c=>c.id===_igc))?_igc:(state.allClients[0]&&state.allClients[0].id));
+    const _wf=state.allClients.find(c=>/^wanderful/i.test(c.name||''));
+    await selectClient((_igc&&state.allClients.some(c=>c.id===_igc))?_igc:((_wf||state.allClients[0])&&(_wf||state.allClients[0]).id));
     if(state._igReturn)go('social');
   }else{
     const c=await fetchClient(state.profile.client_id);
