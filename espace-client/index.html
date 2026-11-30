@@ -468,6 +468,30 @@
   .s2-steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .s2-step{font-size:12.8px;font-weight:600;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:var(--shadow)}
   .s2-arr{color:var(--faint);font-weight:700}
+  .s2-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .s2-fig{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .s2-fig .v{font-size:24px;font-weight:800;letter-spacing:-.5px;color:var(--accent-ink);line-height:1.1}
+  .s2-fig .l{font-size:12.5px;font-weight:600;color:var(--ink);margin-top:6px;line-height:1.4}
+  .s2-fig .s{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .s2-acc{display:flex;flex-direction:column;gap:10px}
+  .s2-acc details{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .s2-acc summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+  .s2-acc summary::-webkit-details-marker{display:none}
+  .s2-acc summary:hover{background:var(--bg)}
+  .s2-acc .ic{flex-shrink:0;width:34px;height:34px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;font-size:17px}
+  .s2-acc .hd{flex:1;min-width:0}
+  .s2-acc .hd b{display:block;font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.35}
+  .s2-acc .hd small{display:block;font-size:12.8px;color:var(--muted);line-height:1.5;margin-top:3px}
+  .s2-acc .tg{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--accent-ink);background:var(--accent-soft);padding:3px 9px;border-radius:20px;display:inline-block;margin-bottom:6px}
+  .s2-acc .chev{flex-shrink:0;font-size:12px;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);border-radius:20px;padding:5px 11px;white-space:nowrap;margin-top:2px}
+  .s2-acc details[open] .chev{background:var(--accent);color:#fff}
+  .s2-acc .bd{padding:4px 16px 16px 62px;display:grid;gap:12px}
+  .s2-acc .rw h5{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--accent-ink);margin-bottom:4px}
+  .s2-acc .rw p{font-size:13.2px;color:var(--ink-soft);line-height:1.6}
+  .s2-acc .rw ul{margin:2px 0 0 16px}.s2-acc .rw li{font-size:13.2px;color:var(--ink-soft);line-height:1.55;margin-bottom:3px}
+  .s2-acc .rw.q p{border-left:3px solid var(--accent);padding-left:10px;font-style:italic}
+  .s2-acc .ft{font-size:12px;font-weight:600;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:10px}
+  @media (max-width:640px){.s2-acc .bd{padding-left:16px}.s2-acc .chev{display:none}}
   .s2-mock{background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:22px}
   .s2-mock .h1{font-size:21px;font-weight:700;letter-spacing:-.4px;line-height:1.3}
   .s2-mock .h2{font-size:13.5px;color:var(--ink-soft);margin-top:8px;max-width:620px;line-height:1.6}
@@ -1166,6 +1190,8 @@ function s2Blk(b){
       const mk={dot:'•',cross:'✕',check:'✓'};
       return `${ttl}<div class="card">${b.intro?`<p class="s2-p" style="margin:0 0 6px">${esc(b.intro)}</p>`:''}<ul class="s2-list ${st}">${b.items.map((x,i)=>`<li><span class="mk">${st==='num'?(i+1):(mk[st]||'•')}</span><span>${esc(x)}</span></li>`).join('')}</ul>${note}</div>`;
     }
+    case 'figs': return `${ttl}${b.intro?`<p class="s2-p" style="margin:-4px 0 12px">${esc(b.intro)}</p>`:''}<div class="s2-figs">${b.items.map(f=>`<div class="s2-fig"><div class="v">${esc(f.v)}</div><div class="l">${esc(f.l)}</div>${f.s?`<div class="s">${esc(f.s)}</div>`:''}</div>`).join('')}</div>${note}`;
+    case 'acc': return `${ttl}${b.intro?`<p class="s2-p" style="margin:-4px 0 12px">${esc(b.intro)}</p>`:''}<div class="s2-acc">${b.items.map((it,i)=>`<details ${b.open===i?'open':''}><summary>${it.ic?`<span class="ic">${esc(it.ic)}</span>`:''}<span class="hd">${it.tag?`<span class="tg">${esc(it.tag)}</span>`:''}<b>${esc(it.t)}</b>${it.sum?`<small>${esc(it.sum)}</small>`:''}</span><span class="chev">Détails</span></summary><div class="bd">${(it.rows||[]).map(r=>`<div class="rw ${r.q?'q':''}">${r.h?`<h5>${esc(r.h)}</h5>`:''}${r.p?`<p>${esc(r.p)}</p>`:''}${r.list?`<ul>${r.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`).join('')}${it.foot?`<div class="ft">${esc(it.foot)}</div>`:''}</div></details>`).join('')}</div>${note}`;
     case 'callout': return `<div class="s2-call ${b.tone==='warn'?'warn':''}"><span>${b.tone==='warn'?'⚠️':'💡'}</span><span>${esc(b.text)}</span></div>`;
     case 'cards':{
       const cols=b.cols===2?'g2':(b.cols===4?'g4':'g3');
