@@ -997,6 +997,17 @@ async function toggleAccess(k){
   toast(arr.includes(k)?'🔓 '+(ACCESS_META[k]?ACCESS_META[k][0]:k)+' débloqué':'🔒 '+(ACCESS_META[k]?ACCESS_META[k][0]:k)+' verrouillé');
   renderNav(state.data?state.data.content:[]);go('access');
 }
+async function toggleAccessGroup(csv){
+  if(!state.client)return;const keys=csv.split(',');let arr=clientUnlocked().slice();
+  const on=keys.every(k=>arr.includes(k));
+  arr=on?arr.filter(x=>!keys.includes(x)):Array.from(new Set(arr.concat(keys)));
+  state.client.unlocked=arr;
+  const res=await saveClientUnlocked(state.client.id,arr);
+  if(res&&res.error){toast('Erreur : '+res.error.message);return;}
+  const nm=(NAV.find(n=>n.k===keys[0])||{}).t||(keys.length>1?'Social':keys[0]);
+  toast((on?'🔒 ':'🔓 ')+nm+(on?' verrouillé':' débloqué'));
+  renderNav(state.data?state.data.content:[]);go('access');
+}
 async function setAllAccess(unlock){
   if(!state.client)return;
   const arr=unlock?LOCKABLE.slice():[];
@@ -2412,7 +2423,11 @@ const VIEWS={
   },
   access(){
     const un=clientUnlocked();
-    const rows=LOCKABLE.filter(k=>ACCESS_META[k]).map(k=>{const m=ACCESS_META[k],on=un.includes(k);return `<div class="acc-row"><div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICO[m[2]]}</svg></div><div class="txt"><b>${m[0]}</b><small>${m[1]}</small></div><div class="sw ${on?'on':''}" onclick="toggleAccess('${k}')"><i></i></div></div>`;}).join('');
+    const SOCK=['calendar','validation','ideas','plan','feed','published','social'];
+    const DESC={onboarding:'Questionnaire stratégique',strategy:'Stratégie et plan de l\'année',stats:'Performances et croissance',calendar:'Calendrier, posts à valider, idées, feed et publiés',website:'Suivi du site vitrine',seo:'Visibilité sur Google',tracking:'Étapes de l\'accompagnement',resources:'Fichiers de marque',documents:'Devis, factures, contrats'};
+    let rows='';NAV.forEach(n=>{if(n.g){rows+=`<div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 4px 6px">${esc(n.g)}</div>`;return;}
+      if(n.k==='home')return;const keys=n.soc?SOCK:[n.k];const on=keys.every(k=>un.includes(k));
+      rows+=`<div class="acc-row"><div class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICO[n.i]}</svg></div><div class="txt"><b>${esc(n.t)}</b><small>${esc(DESC[n.k]||'')}</small></div><div class="sw ${on?'on':''}" onclick="toggleAccessGroup('${keys.join(',')}')"><i></i></div></div>`;});
     return `<div class="sec-head"><h3>Accès & cadenas — ${esc(state.client?state.client.name:'')}</h3><p>Activez une section pour la débloquer chez ce client. Verrouillée, elle apparaît avec un 🔒 et reste inaccessible tant que vous ne l'ouvrez pas. L'Accueil est toujours visible.</p></div>
       <div class="card"><div class="acc-actions"><button class="sbtn ghost" onclick="setAllAccess(true)">Tout débloquer</button><button class="sbtn ghost" onclick="setAllAccess(false)">Tout verrouiller</button></div>${rows}</div>
       <div class="card" style="margin-top:14px;background:var(--accent-soft);border:none"><div style="display:flex;gap:12px;align-items:flex-start"><div style="font-size:20px">💡</div><div style="font-size:13px;color:var(--accent-ink);line-height:1.6"><b>Astuce :</b> débloquez l'Onboarding en premier pour un nouveau client. Une fois sa stratégie prête, ouvrez le Contenu, le Calendrier, les Réseaux, puis les Stats et le SEO au fil de l'accompagnement.</div></div></div>`;
