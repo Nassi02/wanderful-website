@@ -2447,7 +2447,8 @@ const VIEWS={
   home(){
     const d=state.data,pend=d.content.filter(c=>c.status==='pending').length,_now=new Date(),planned=d.content.filter(c=>{if(!c.scheduled_at)return false;const t=new Date(c.scheduled_at);return t.getFullYear()===_now.getFullYear()&&t.getMonth()===_now.getMonth();}).length,unpaid=d.documents.filter(x=>x.kind!=='contrat'&&x.kind!=='devis'&&(docState(x)==='due'||docState(x)==='late')).length,onbCount=Object.values(state.onb||{}).filter(v=>v&&(''+v).trim()&&(!Array.isArray(v)||v.length)).length;
     const kpis=[['Contenus à valider',pend,'Action requise','val'],['Posts planifiés',planned,'ce mois','cal'],['Réseaux reliés',d.social.filter(s=>s.connected).length,'comptes actifs','soc'],['Factures en attente',unpaid,'à régler','doc']];
-    return '<div class="s2-wrap">'+changeReqCard(d)+connectCard()+weekCard()+`<div class="grid g4" style="margin-bottom:22px">${kpis.map(k=>`<div class="card kpi"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO[k[3]]}</svg></div><b>${k[1]}</b><div class="lbl">${k[0]}</div>${k[1]>0?`<span class="trend">${k[2]}</span>`:''}</div>`).join('')}</div>
+    if(isAgencyView())setTimeout(loadAgAlerts,0);
+    return '<div class="s2-wrap">'+(isAgencyView()?'<div id="agAlerts"></div>':'')+changeReqCard(d)+connectCard()+weekCard()+`<div class="grid g4" style="margin-bottom:22px">${kpis.map(k=>`<div class="card kpi"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO[k[3]]}</svg></div><b>${k[1]}</b><div class="lbl">${k[0]}</div>${k[1]>0?`<span class="trend">${k[2]}</span>`:''}</div>`).join('')}</div>
     <div class="grid" style="grid-template-columns:1.5fr 1fr;align-items:start">
       <div><div class="section-title">Activité récente</div><div class="card">${d.activity.length?d.activity.map(a=>`<div class="row"><span style="width:9px;height:9px;border-radius:50%;background:var(--${a.color||'accent'});flex-shrink:0"></span><div class="rmain"><b style="font-weight:500">${esc(a.message)}</b></div></div>`).join(''):'<div class="empty">Aucune activité.</div>'}</div></div>
       <div><div class="section-title">Onboarding</div><div class="card" style="cursor:pointer" onclick="go('onboarding')"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO.onb}</svg></div><b style="font-weight:650">Compléter mon profil stratégique</b><div class="lbl" style="font-size:12.5px;color:var(--muted);margin-top:2px">${onbCount} réponse(s) enregistrée(s)</div></div></div>
@@ -3055,6 +3056,7 @@ function changeReqCard(d){
     var act=ag?('openContentModal(&#39;'+it.id+'&#39;)'):'go(&#39;validation&#39;)';
     return '<div class="row" style="cursor:pointer;align-items:flex-start" onclick="'+act+'"><span style="width:9px;height:9px;border-radius:50%;background:#B98DF2;flex-shrink:0;margin-top:6px"></span><div class="rmain"><b style="font-weight:650">'+esc(it.title||'')+'</b><div style="font-size:12.5px;color:#5b6178;margin-top:2px;white-space:pre-wrap">'+esc(n?(n.t||''):'(pas de message)')+'</div><div style="font-size:11px;color:#8a90a6;margin-top:3px">'+(n?fmtWhen(n.at):'')+'</div></div><span style="font-size:12px;color:#7a4fd0;font-weight:700;white-space:nowrap">'+(ag?'Corriger →':'Voir →')+'</span></div>';
   }).join('');
+  if(ag)return '<div class="card" style="margin-bottom:22px;background:#fef2f2;border:2px solid #dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.12)"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><span style="background:#dc2626;color:#fff;border-radius:999px;min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;padding:0 8px">'+list.length+'</span><div style="font-size:17px;font-weight:800;color:#b91c1c">✏️ Demande(s) de modification à traiter</div></div><div style="font-size:13px;color:#7f1d1d;margin-bottom:6px">Le client attend une nouvelle version. Clique sur un contenu pour le corriger, puis renvoie-le en validation.</div>'+rows.replace(/#B98DF2/g,'#dc2626').replace(/#7a4fd0/g,'#b91c1c')+'</div>';
   return '<div class="card" style="margin-bottom:22px;border-left:3px solid #B98DF2"><div style="font-size:13px;font-weight:800;color:#7a4fd0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">✏️ '+list.length+' demande(s) de modification</div><div style="font-size:12.5px;color:#8a90a6;margin-bottom:6px">'+(ag?'Clique sur un contenu pour le corriger, puis renvoie-le en validation.':'Wanderful a bien reçu ta demande et prépare une nouvelle version.')+'</div>'+rows+'</div>';
 }
 function briefDetail(it){
@@ -3424,6 +3426,49 @@ async function saveContentCaption(id){
   if(p.it){p.it.caption=p.cap;p.it.brief=p.brief;}
   toast('✓ Légendes enregistrées');
 }
+/* ---------- Alertes agence : ce que le client a fait ---------- */
+function onbSeenKey(cid){return 'wf_onb_seen_'+cid;}
+function onbSeen(cid){try{return localStorage.getItem(onbSeenKey(cid))||'';}catch(e){return '';}}
+function markOnbSeen(cid,at){try{localStorage.setItem(onbSeenKey(cid),at||new Date().toISOString());}catch(e){}}
+function cliAlerts(items,onbAt,cid){
+  const out=[];
+  const chg=items.filter(x=>x.status==='changes_requested');
+  if(chg.length)out.push({k:'chg',n:chg.length,t:chg.length+' demande(s) de modification',ids:chg.map(x=>x.id)});
+  const ok=items.filter(x=>(x.status==='approved'||x.status==='published')&&x.brief&&x.brief.approved_at&&!x.brief.ag_seen);
+  if(ok.length)out.push({k:'ok',n:ok.length,t:ok.length+' contenu(s) validé(s) par le client',ids:ok.map(x=>x.id),titles:ok.map(x=>x.title||'')});
+  if(onbAt&&onbAt>onbSeen(cid))out.push({k:'onb',n:1,t:'Questionnaire (onboarding) mis à jour par le client',at:onbAt});
+  return out;
+}
+async function loadAgAlerts(){
+  const box=document.getElementById('agAlerts');if(!box||DEMO||!sb||!state.client)return;
+  const c=state.client;
+  try{
+    if(isInternalClient(c)){
+      const others=(state.allClients||[]).filter(x=>!isInternalClient(x));if(!others.length)return;
+      const ids=others.map(x=>x.id);
+      const [r1,r2]=await Promise.all([sb.from('content_items').select('id,client_id,status,title,brief').in('client_id',ids).in('status',['changes_requested','approved','published']),sb.from('onboarding').select('client_id,updated_at').in('client_id',ids)]);
+      const rows=others.map(cl=>{const it=(r1.data||[]).filter(x=>x.client_id===cl.id);const ob=(r2.data||[]).find(x=>x.client_id===cl.id);return {cl,al:cliAlerts(it,ob&&ob.updated_at,cl.id)};}).filter(x=>x.al.length);
+      if(!document.getElementById('agAlerts'))return;
+      if(!rows.length){box.innerHTML='<div class="card" style="margin-bottom:18px;border-left:4px solid #16a34a;font-weight:650;color:#166534">✓ Rien à traiter chez tes clients pour l’instant.</div>';return;}
+      const tot=rows.reduce((n,r)=>n+r.al.reduce((m,a)=>m+a.n,0),0);
+      box.innerHTML='<div class="card" style="margin-bottom:22px;background:#fef2f2;border:2px solid #dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.12)"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span style="background:#dc2626;color:#fff;border-radius:999px;min-width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;padding:0 9px">'+tot+'</span><div style="font-size:18px;font-weight:800;color:#b91c1c">🔴 À aller voir chez tes clients</div></div>'
+        +rows.map(r=>'<div class="row" style="cursor:pointer;align-items:center;background:#fff;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin-top:8px" onclick="agJump(\''+r.cl.id+'\')"><div class="rmain"><b style="font-weight:800;color:#1f1a2e;font-size:15px">'+esc(r.cl.name)+'</b><div style="font-size:13px;color:#b91c1c;font-weight:650;margin-top:3px">'+r.al.map(a=>({chg:'✏️ ',ok:'✅ ',onb:'📝 '}[a.k])+esc(a.t)).join('<br>')+'</div></div><span style="background:#dc2626;color:#fff;border-radius:8px;padding:7px 12px;font-weight:700;font-size:13px;white-space:nowrap">Ouvrir →</span></div>').join('')+'</div>';
+    }else{
+      const ob=await sb.from('onboarding').select('updated_at').eq('client_id',c.id).maybeSingle();
+      const al=cliAlerts((state.data&&state.data.content)||[],ob.data&&ob.data.updated_at,c.id).filter(a=>a.k!=='chg');
+      if(!al.length||!document.getElementById('agAlerts'))return;
+      box.innerHTML='<div class="card" style="margin-bottom:22px;background:#fef2f2;border:2px solid #dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.12)"><div style="font-size:17px;font-weight:800;color:#b91c1c;margin-bottom:8px">🔔 Le client a agi</div>'
+        +al.map(a=>a.k==='ok'
+          ?'<div class="row" style="align-items:flex-start"><div class="rmain"><b style="color:#b91c1c">✅ '+esc(a.t)+'</b><div style="font-size:12.5px;color:#7f1d1d;margin-top:2px">'+a.titles.map(esc).join(' · ')+'</div></div><button class="sbtn" style="background:#dc2626;color:#fff" onclick="agSeenOk('+JSON.stringify(a.ids).replace(/"/g,'&quot;')+')">Vu ✓</button></div>'
+          :'<div class="row" style="align-items:center"><div class="rmain"><b style="color:#b91c1c">📝 '+esc(a.t)+'</b></div><button class="sbtn" style="background:#dc2626;color:#fff" onclick="markOnbSeen(\''+c.id+'\',\''+a.at+'\');go(\'onboarding\')">Voir →</button></div>').join('')+'</div>';
+    }
+  }catch(e){console.warn('agAlerts',e);}
+}
+async function agJump(id){await selectClient(id);renderSwitcher(id);go('home');}
+async function agSeenOk(ids){
+  for(const id of ids){const it=state.data.content.find(c=>c.id===id);if(!it)continue;const nb=Object.assign({},it.brief||{},{ag_seen:true});
+    if(!DEMO){const {error}=await sb.from('content_items').update({brief:nb}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}it.brief=nb;}
+  toast('✓ Marqué comme vu');go(state.section);}
 /* Date obligatoire avant l'envoi au client */
 function hasFutureDate(it){const at=it&&it.scheduled_at?igAt(it):null;return !!(at&&at.getTime()>Date.now());}
 function askSendDate(it,next){
@@ -3501,6 +3546,8 @@ async function submitOnboarding(){
 async function act(id,status){const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
   if(status==='approved'&&netsOf(it).includes('tiktok')&&state.tt&&!ttSet(it).privacy){toast('Choisis d’abord qui peut voir la vidéo sur TikTok');return;}
   if(status==='approved'&&netsOf(it).some(n=>['instagram','facebook','linkedin','tiktok'].includes(n))){const at=igAt(it);if(!at||at.getTime()<Date.now()+2*60000){askNewDate(it);return;}}
+  if(status==='approved'){const nb=Object.assign({},it.brief||{},{approved_at:new Date().toISOString()});if(isAgencyView())nb.ag_seen=true;
+    if(!DEMO){const {error}=await sb.from('content_items').update({status,brief:nb}).eq('id',it.id);if(error){toast('⚠️ '+error.message);return;}}it.status=status;it.brief=nb;toast('✓ Contenu approuvé');go(state.section);return;}
   if(!await updateContentStatus(it,status))return;toast(status==='approved'?'✓ Contenu approuvé':'✏️ Demande de modification envoyée');go(state.section);}
 function askNewDate(it){
   const now=new Date(Date.now()+15*60000);
@@ -3516,7 +3563,7 @@ async function approveWithDate(id){
   const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
   const d=(document.getElementById('nd_date')||{}).value,t=(document.getElementById('nd_time')||{}).value;
   if(!d||!/^\d{2}:\d{2}$/.test(t||'')){toast('Choisis une date et une heure');return;}
-  const brief=Object.assign({},it.brief||{},{time:t});
+  const brief=Object.assign({},it.brief||{},{time:t,approved_at:new Date().toISOString()});if(isAgencyView())brief.ag_seen=true;
   const probe=Object.assign({},it,{scheduled_at:d+'T00:00:00+00:00',brief});
   if(igAt(probe).getTime()<Date.now()){toast('Cette heure est déjà passée : choisis plus tard');return;}
   if(!DEMO){const {error}=await sb.from('content_items').update({scheduled_at:d,brief,status:'approved'}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}
