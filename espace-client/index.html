@@ -2894,6 +2894,7 @@ async function kbUpload(id,files){const fs=[...files];if(!fs.length)return;const
 async function kbSetStatus(id,st){const it=state.data.content.find(c=>c.id===id);if(!it)return;
   if(!DEMO){const {error}=await sb.from('content_items').update({status:st}).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}it.status=st;}
 async function kbSend(id){const it=state.data.content.find(c=>c.id===id);if(!it)return;if(!mediaList(it).length){toast('Ajoute d\'abord le contenu');return;}
+  if(!hasFutureDate(it)){askSendDate(it,()=>kbSend(id));return;}
   await kbSetStatus(id,'pending');toast('✓ Envoyé au client pour validation');go(state.section);}
 async function kbDrop(ev,col){ev.preventDefault();ev.currentTarget.classList.remove('drop');if(ev.dataTransfer.files&&ev.dataTransfer.files.length)return;
   const id=ev.dataTransfer.getData('text/plain');const it=state.data.content.find(c=>c.id===id);if(!it||kbCol(it)===col)return;
@@ -3422,7 +3423,34 @@ async function saveContentCaption(id){
   if(p.it){p.it.caption=p.cap;p.it.brief=p.brief;}
   toast('✓ Légendes enregistrées');
 }
+/* Date obligatoire avant l'envoi au client */
+function hasFutureDate(it){const at=it&&it.scheduled_at?igAt(it):null;return !!(at&&at.getTime()>Date.now());}
+function askSendDate(it,next){
+  const old=document.getElementById('sendDateOv');if(old)old.remove();
+  const now=new Date(Date.now()+24*3600000);
+  const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich'}).format(now);
+  const t=(it.brief&&/^\d{2}:\d{2}$/.test(it.brief.time||''))?it.brief.time:'12:00';
+  const ov=document.createElement('div');ov.id='sendDateOv';ov.className='modal-ov';ov.style.zIndex='10000';
+  ov.onclick=e=>{if(e.target===ov)ov.remove();};
+  ov.innerHTML=`<div class="modal" style="max-width:460px"><button class="modal-x" onclick="document.getElementById('sendDateOv').remove()">✕</button>
+    <div class="modal-head"><h3>📅 Date de publication</h3><small>${it.scheduled_at?'La date prévue est déjà passée.':'Ce contenu n’a pas encore de date.'} Choisis quand il doit être publié avant de l’envoyer au client.</small></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" id="sd_date" value="${d}" style="flex:1;min-width:140px"><input type="time" id="sd_time" value="${t}" style="width:130px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end"><button class="sbtn ghost" onclick="document.getElementById('sendDateOv').remove()">Annuler</button><button class="sbtn ok" id="sd_ok">Enregistrer et envoyer →</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#sd_ok').onclick=async()=>{
+    const dd=ov.querySelector('#sd_date').value,tt=ov.querySelector('#sd_time').value;
+    if(!dd||!/^\d{2}:\d{2}$/.test(tt||'')){toast('Choisis une date et une heure');return;}
+    const brief=Object.assign({},it.brief||{},{time:tt});
+    const probe=Object.assign({},it,{scheduled_at:dd+'T00:00:00+00:00',brief});
+    if(igAt(probe).getTime()<Date.now()){toast('Cette date est déjà passée : choisis plus tard');return;}
+    if(!DEMO){const {error}=await sb.from('content_items').update({scheduled_at:dd,brief}).eq('id',it.id);if(error){toast('Erreur : '+error.message);return;}}
+    it.scheduled_at=dd+'T00:00:00+00:00';it.brief=brief;
+    (state._allContent||[]).forEach(x=>{if(x.id===it.id){x.scheduled_at=it.scheduled_at;x.brief=brief;}});
+    ov.remove();next();
+  };
+}
 async function sendToValidation(id){
+  {const it0=state.data.content.find(c=>String(c.id)===String(id));if(it0&&!hasFutureDate(it0)){askSendDate(it0,()=>sendToValidation(id));return;}}
   const p=netPayload(id);
   const it=state.data.content.find(c=>String(c.id)===String(id));
   const wasReq=!!(it&&it.status==='changes_requested');
