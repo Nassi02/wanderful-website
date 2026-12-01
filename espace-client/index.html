@@ -518,6 +518,10 @@
   .s2-link{font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:20px;background:var(--surface);border:1px solid #dcd6ff;color:var(--accent-ink)}
   .s2-link:hover{background:var(--accent-soft)}
   .s2-p90sum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:14px 18px}
+  .p90m>summary{list-style:none;cursor:pointer}.p90m>summary::-webkit-details-marker{display:none}
+  .p90m>summary:after{content:'▾';color:var(--accent-ink);font-weight:700;transition:.15s}.p90m:not([open])>summary:after{transform:rotate(-90deg)}
+  .p90goal{margin:6px 0 4px;font-size:12.8px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:10px;padding:9px 12px;line-height:1.5}
+  .p90d{display:inline-block;min-width:92px;font-size:11.5px;font-weight:700;color:var(--muted);margin-right:8px;text-transform:capitalize}
   .p90m{margin-bottom:16px}
   .p90h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .p90h h4{flex:1;font-size:16px;font-weight:700}
@@ -583,6 +587,7 @@
   .hs-h{font-size:13px;font-weight:750;color:var(--ink);margin-bottom:8px}
   .hs-col ul{margin:0 0 0 16px}.hs-col li{font-size:13.2px;color:var(--ink-soft);line-height:1.5;margin-bottom:5px}
   .hs-col a{color:var(--accent-ink);font-weight:600;text-decoration:none}
+  .hs-tick{border:1px solid var(--line);background:#fff;border-radius:6px;width:20px;height:20px;font-size:11px;line-height:1;cursor:pointer;color:var(--green)}.hs-tick:hover{background:var(--green-soft)}
   .hs-ed{width:100%;min-height:64px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:9px;font:inherit;font-size:12.5px;resize:vertical;box-sizing:border-box;background:#fff}
   .hs-msg .hs-ed{margin:0;background:transparent}
   @media (max-width:760px){.hs-grid{grid-template-columns:1fr}}
@@ -1239,7 +1244,7 @@ function strategyV2(v){
       <div><div class="st-mini">Approche</div><p>${esc(sm.approche)}</p></div>
       <div><div class="st-mini">Signature</div><p class="sig">« ${esc(sm.signature)} »</p></div>
       <div><div class="st-mini">Priorités</div><ol>${(sm.priorites||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>
-    </div>${v.plan90?`<div class="s2-sum-foot"><span>${p90Count(v.plan90)}</span><button class="sbtn ok" onclick="go('tracking')">Ouvrir le Plan 90 jours →</button></div>`:''}</details>`;
+    </div>${v.plan90?`<div class="s2-sum-foot"><span>${p90Count(v.plan90)}</span><button class="sbtn ok" onclick="go('tracking')">Ouvrir le plan jour par jour →</button></div>`:''}</details>`;
   }
   h+=`<div class="s2-tabs">${tabs.map((t,i)=>`<button class="s2-tab ${t.k===k?'on':''}" onclick="state.stratTab='${esc(t.k)}';go('strategy')"><span class="n">${i+1}</span>${esc(t.t)}</button>`).join('')}</div>`;
   if(tab.links&&tab.links.length)h+=`<div class="s2-links"><span>Outils liés :</span>${tab.links.map(l=>`<button class="s2-link" onclick="go('${esc(l.k)}')">${esc(l.t)} →</button>`).join('')}</div>`;
@@ -1273,22 +1278,23 @@ function p90Count(p){let n=0,d=0,g=0;(p.months||[]).forEach(m=>(m.items||[]).for
 const P90_ST=[['todo','À faire'],['doing','En cours'],['done','Terminé']];
 function plan90View(p){
   const ed=isAgencyView();
-  let h=`<div class="sec-head"><h3>Suivi de projet — Plan 90 jours</h3><p>${esc(p.intro||'')} ${ed?'Chaque changement de statut, d\'échéance ou de lien est enregistré immédiatement.':''}</p></div>`;
+  let h=`<div class="sec-head"><h3>Suivi de projet — le plan jour par jour</h3><p>${esc(p.intro||'')} ${ed?'Chaque changement de statut, d\'échéance ou de lien est enregistré immédiatement.':''}</p></div>`;
   h+=`<div class="card s2-p90sum"><b>${p90Count(p)}</b><button class="sbtn ghost" onclick="go('strategy')">← Stratégie Wanderful</button></div>`;
   h+=(p.months||[]).map((m,mi)=>{
     const its=(m.items||[]).map(x=>typeof x==='object'?x:{id:'x'+Math.random(),t:x,st:'todo'});
     const d=its.filter(x=>x.st==='done').length,pct=its.length?Math.round(d/its.length*100):0;
-    return `<div class="card p90m"><div class="p90h"><span class="tg">${esc(m.m)}</span><h4>${esc(m.t)}</h4><span class="p90pct">${d}/${its.length}</span></div><div class="p90bar"><i style="width:${pct}%"></i></div>
+    const _td=new Date().toISOString().slice(0,10),_last=its.length?its[its.length-1].due||'':'',_first=its.length?its[0].due||'':'';const _open=(state.p90Open&&state.p90Open[mi]!=null)?state.p90Open[mi]:((_first.slice(0,7)<=_td.slice(0,7)&&_last.slice(0,7)>=_td.slice(0,7))||(mi===0&&_first>_td));
+    return `<details class="card p90m" ${_open?'open':''} ontoggle="(state.p90Open=state.p90Open||{})[${mi}]=this.open"><summary class="p90h"><span class="tg">${esc(m.m)}</span><h4>${esc(m.t)}</h4><span class="p90pct">${d}/${its.length}</span></summary><div class="p90bar"><i style="width:${pct}%"></i></div>${m.result?`<div class="p90goal">🎯 Le but du mois : ${esc(m.result)}</div>`:''}
       ${its.map(x=>`<div class="p90row st-${esc(x.st||'todo')}">
-        <div class="p90t">${esc(x.t)}</div>
+        <div class="p90t">${x.due?`<span class="p90d">${esc(new Date(x.due+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short'}))}</span>`:''}${esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}</div>
         <div class="p90ctl">
           ${ed?`<div class="p90seg">${P90_ST.map(s=>`<button class="${(x.st||'todo')===s[0]?'on':''}" onclick="p90Set('${esc(x.id)}','st','${s[0]}')">${s[1]}</button>`).join('')}</div>
           <label class="p90f">Échéance<input type="date" value="${esc(x.due||'')}" onchange="p90Set('${esc(x.id)}','due',this.value)"></label>
           <label class="p90f p90l">Livrable<input type="url" placeholder="https://…" value="${esc(x.link||'')}" onchange="p90Set('${esc(x.id)}','link',this.value.trim())"></label>`
-          :`<span class="tag ${x.st==='done'?'t-green':(x.st==='doing'?'t-amber':'t-grey')}">${(P90_ST.find(s=>s[0]===(x.st||'todo'))||P90_ST[0])[1]}</span>${x.due?`<small>📅 ${esc(fmtDate(x.due))}</small>`:''}`}
+          :`<span class="tag ${x.st==='done'?'t-green':(x.st==='doing'?'t-amber':'t-grey')}">${(P90_ST.find(s=>s[0]===(x.st||'todo'))||P90_ST[0])[1]}</span>`}
           ${x.link&&/^https?:\/\//i.test(x.link)?`<a class="p90open" href="${esc(x.link)}" target="_blank" rel="noopener" title="Ouvrir le livrable">↗</a>`:(ed?'<span class="p90open"></span>':'')}
         </div></div>`).join('')}
-      <div class="res">🎯 ${esc(m.result||'')}</div></div>`;
+      </details>`;
   }).join('');
   return h;
 }
@@ -1296,7 +1302,7 @@ async function p90Set(id,field,val){
   if(field==='link'&&val&&!/^https?:\/\//i.test(val)){toast('Le lien doit commencer par https://');go('tracking');return;}
   const ok=await saveV2(v=>{(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&x.id===id)x[field]=val;}));});
   if(ok)toast(DEMO?'Modifié (aperçu : non sauvegardé)':'✓ Enregistré');
-  go('tracking');
+  go(state.section==='home'?'home':'tracking',true);
 }
 /* =================== PILOTAGE : sources, bilans, recommandations, plan d'action =================== */
 /* Données réelles du projet sélectionné uniquement. Jamais de chiffre fictif ni de zéro par défaut. */
@@ -1458,14 +1464,14 @@ function statusCard(d,pend){
   if(pend>0)autoTodo.push({t:pend+' contenu(s) à valider',k:'validation'});
   const chg=(d.content||[]).filter(c=>c.status==='changes_requested').length;
   if(chg)autoDone.push({t:chg+' demande(s) de modification reçue(s), en cours de correction'});
-  if(v&&v.plan90&&!next.length){const today=new Date().toISOString().slice(0,10);const its=[];(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.st!=='done')its.push(x);}));its.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));its.filter(x=>!x.due||x.due>=today||x.st==='doing').slice(0,3).forEach(x=>autoNext.push({t:x.t,due:x.due,k:isUnlocked('tracking')?'tracking':null}));}
-  const li=x=>`<li>${x.k?`<a href="#" onclick="go('${x.k}');return false">${esc(x.t)} →</a>`:esc(x.t)}${x.due?` <small class="muted">· ${esc(fmtDate(x.due))}</small>`:''}</li>`;
+  if(v&&v.plan90&&!next.length){const today=new Date().toISOString().slice(0,10),wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);const its=[];(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.st!=='done')its.push(x);}));its.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));let sel=its.filter(x=>x.due&&x.due<=wk&&(x.due>=new Date(Date.now()-14*864e5).toISOString().slice(0,10)||x.st==='doing'));if(sel.length<3)sel=sel.concat(its.filter(x=>x.due>wk).slice(0,3-sel.length));sel.slice(0,7).forEach(x=>autoNext.push({t:x.t,due:x.due,id:x.id,who:x.who,late:x.due<today}));}
+  const li=x=>`<li>${x.id&&ag?`<button class="hs-tick" title="Marquer comme fait" onclick="p90Set('${esc(x.id)}','st','done')">✓</button> `:''}${x.k?`<a href="#" onclick="go('${x.k}');return false">${esc(x.t)} →</a>`:esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}${x.due?` <small class="muted" style="${x.late?'color:#c0392b':''}">· ${esc(fmtDate(x.due))}</small>`:''}</li>`;
   const col=(ico,title,auto,man,empty,key)=>{const items=auto.map(li).join('')+man.map(t=>`<li>${esc(t)}</li>`).join('');
     return `<div class="hs-col"><div class="hs-h">${ico} ${title}</div>${items?`<ul>${items}</ul>`:`<p class="muted" style="font-size:13px">${empty}</p>`}${ag?`<textarea class="hs-ed" placeholder="Une ligne par point" onchange="homeSet('${key}',this.value)">${esc(h[key]||'')}</textarea>`:''}</div>`;};
   const msg=(h.msg||'').trim();
   return `<div class="card hs"><div class="hs-top"><div><div class="wk-title">Où on en est</div>${h.updated_at?`<div class="wk-sub">Mis à jour le ${esc(new Date(h.updated_at).toLocaleDateString('fr-CH',{day:'numeric',month:'long'}))}</div>`:''}</div></div>
     ${msg||ag?`<div class="hs-msg">${ag?`<textarea class="hs-ed" placeholder="Un petit mot pour le client (facultatif)" onchange="homeSet('msg',this.value)">${esc(h.msg||'')}</textarea>`:esc(msg)}</div>`:''}
-    <div class="hs-grid">${col('✅','Ce qui est fait',autoDone,done,'Rien pour l’instant.','done')}${col('✏️','À faire de ton côté',autoTodo,todo,'Rien à faire pour le moment 🙂','todo')}${col('➡️','Prochaines étapes',autoNext,next,'À venir.','next')}</div>
+    <div class="hs-grid">${col('✅','Ce qui est fait',autoDone,done,'Rien pour l’instant.','done')}${col('✏️','À faire de ton côté',autoTodo,todo,'Rien à faire pour le moment 🙂','todo')}${col('➡️','Cette semaine',autoNext,next,'À venir.','next')}</div>${v&&v.plan90&&isUnlocked('tracking')?`<div style="margin-top:12px"><button class="sbtn ok" onclick="go('tracking')">📅 Voir tout le plan, mois par mois et jour par jour →</button></div>`:''}
     ${ag?'<div class="muted" style="font-size:12px;margin-top:8px">Vue agence : écris une ligne par point. Les lignes automatiques (stratégie, contenus à valider, plan 90 jours) s’ajoutent seules. Enregistré dès que tu sors du champ.</div>':''}</div>`;
 }
 async function homeSet(key,val){
