@@ -575,6 +575,17 @@
   .igq-main .igq-err{color:var(--red,#dc2626)}
   .igq-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.igq-st a{font-size:12.5px;font-weight:600}
   @media(max-width:720px){.igq-row{grid-template-columns:minmax(0,1fr)}.igq-st{justify-content:flex-start}}
+  /* --- ACCUEIL : Où on en est --- */
+  .hs{margin-bottom:22px}.hs-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+  .hs-msg{font-size:13.5px;line-height:1.6;color:var(--ink-soft);background:var(--accent-soft);border-radius:12px;padding:11px 14px;margin-bottom:14px;white-space:pre-line}
+  .hs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .hs-col{background:var(--bg);border-radius:12px;padding:12px 14px;min-width:0}
+  .hs-h{font-size:13px;font-weight:750;color:var(--ink);margin-bottom:8px}
+  .hs-col ul{margin:0 0 0 16px}.hs-col li{font-size:13.2px;color:var(--ink-soft);line-height:1.5;margin-bottom:5px}
+  .hs-col a{color:var(--accent-ink);font-weight:600;text-decoration:none}
+  .hs-ed{width:100%;min-height:64px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:9px;font:inherit;font-size:12.5px;resize:vertical;box-sizing:border-box;background:#fff}
+  .hs-msg .hs-ed{margin:0;background:transparent}
+  @media (max-width:760px){.hs-grid{grid-template-columns:1fr}}
   /* --- ACCUEIL : Cette semaine --- */
   .wk{margin-bottom:22px;padding:20px 22px}.wk-title{font-size:17px;font-weight:700}.wk-sub{font-size:12.8px;color:var(--muted);margin-top:2px}
   .wk-theme{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:12px}
@@ -1434,6 +1445,43 @@ function pilWebsite(){
   h+=`${siteTechBlock()}<div class="section-title">Visites et visibilité</div><div class="grid g2" style="margin-bottom:6px"><div class="card kpi"><div class="lbl">Visiteurs</div><b style="font-size:15px">${pilReport('ga4')?'':'Données non connectées'}</b><div class="pil-prev">nécessite Google Analytics</div></div><div class="card kpi"><div class="lbl">Pages visibles dans Google (28 j)</div><b>${rep?rep.data.pages.length:'—'}</b><div class="pil-prev">${rep?'source : Search Console':'Données non connectées'}</div></div></div>`;
   h+=`<div class="section-title">Pages du site vues dans les résultats Google (28 j)</div>`+(rep?`<div class="card" style="padding:0"><table><thead><tr><th>Page</th><th>Impressions</th><th>Clics</th><th>Position moy.</th></tr></thead><tbody>${rep.data.pages.map(x=>`<tr><td>${esc(x.keys[0].replace(/^https?:\/\/[^/]+/,'')||'/')}</td><td>${nf(x.impressions)}</td><td>${nf(x.clicks)}</td><td>${Math.round(x.position*10)/10}</td></tr>`).join('')}</tbody></table></div><p class="pil-note">Une page absente de cette liste n’a reçu aucune impression sur la période : cela ne signifie pas qu’elle est hors ligne.</p>`:nodata('Données non connectées','Aucune source reliée à ce projet.'));
   return h+pilSources();
+}
+/* =================== ACCUEIL : « Où on en est » (fait / à faire de ton côté / prochaines étapes) =================== */
+function homeData(){const st=(state.client&&state.client.strategy)||{};return st.home||{};}
+function homeLines(t){return (t||'').split('\n').map(x=>x.replace(/^[-•\s]+/,'').trim()).filter(Boolean);}
+function statusCard(d,pend){
+  const ag=isAgencyView(),h=homeData(),v=((state.client&&state.client.strategy)||{}).v2;
+  const done=homeLines(h.done),todo=homeLines(h.todo),next=homeLines(h.next);
+  const autoDone=[],autoTodo=[],autoNext=[];
+  if(v&&v.status==='validated'&&isUnlocked('strategy'))autoDone.push({t:'Ta stratégie 2027 est prête',k:'strategy'});
+  if(pend>0)autoTodo.push({t:pend+' contenu(s) à valider',k:'validation'});
+  const chg=(d.content||[]).filter(c=>c.status==='changes_requested').length;
+  if(chg)autoDone.push({t:chg+' demande(s) de modification reçue(s), en cours de correction'});
+  if(v&&v.plan90&&!next.length){const today=new Date().toISOString().slice(0,10);const its=[];(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.st!=='done')its.push(x);}));its.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));its.filter(x=>!x.due||x.due>=today||x.st==='doing').slice(0,3).forEach(x=>autoNext.push({t:x.t,due:x.due,k:isUnlocked('tracking')?'tracking':null}));}
+  const li=x=>`<li>${x.k?`<a href="#" onclick="go('${x.k}');return false">${esc(x.t)} →</a>`:esc(x.t)}${x.due?` <small class="muted">· ${esc(fmtDate(x.due))}</small>`:''}</li>`;
+  const col=(ico,title,auto,man,empty,key)=>{const items=auto.map(li).join('')+man.map(t=>`<li>${esc(t)}</li>`).join('');
+    return `<div class="hs-col"><div class="hs-h">${ico} ${title}</div>${items?`<ul>${items}</ul>`:`<p class="muted" style="font-size:13px">${empty}</p>`}${ag?`<textarea class="hs-ed" placeholder="Une ligne par point" onchange="homeSet('${key}',this.value)">${esc(h[key]||'')}</textarea>`:''}</div>`;};
+  const msg=(h.msg||'').trim();
+  return `<div class="card hs"><div class="hs-top"><div><div class="wk-title">Où on en est</div>${h.updated_at?`<div class="wk-sub">Mis à jour le ${esc(new Date(h.updated_at).toLocaleDateString('fr-CH',{day:'numeric',month:'long'}))}</div>`:''}</div></div>
+    ${msg||ag?`<div class="hs-msg">${ag?`<textarea class="hs-ed" placeholder="Un petit mot pour le client (facultatif)" onchange="homeSet('msg',this.value)">${esc(h.msg||'')}</textarea>`:esc(msg)}</div>`:''}
+    <div class="hs-grid">${col('✅','Ce qui est fait',autoDone,done,'Rien pour l’instant.','done')}${col('✏️','À faire de ton côté',autoTodo,todo,'Rien à faire pour le moment 🙂','todo')}${col('➡️','Prochaines étapes',autoNext,next,'À venir.','next')}</div>
+    ${ag?'<div class="muted" style="font-size:12px;margin-top:8px">Vue agence : écris une ligne par point. Les lignes automatiques (stratégie, contenus à valider, plan 90 jours) s’ajoutent seules. Enregistré dès que tu sors du champ.</div>':''}</div>`;
+}
+async function homeSet(key,val){
+  const c=state.client;if(!c)return;
+  try{let s;
+    if(DEMO){s=JSON.parse(JSON.stringify(c.strategy||{}));}
+    else{const {data,error}=await sb.from('clients').select('strategy').eq('id',c.id).single();if(error)throw error;s=(data&&data.strategy)||{};}
+    s.home=Object.assign({},s.home||{},{[key]:val.trim(),updated_at:new Date().toISOString()});
+    if(!DEMO){const {data,error}=await sb.from('clients').update({strategy:s}).eq('id',c.id).select('id');if(error)throw error;if(!data||!data.length)throw new Error('Enregistrement refusé (droits)');}
+    c.strategy=s;toast(DEMO?'Modifié (aperçu : non sauvegardé)':'✓ Enregistré');go('home');
+  }catch(e){toast('⚠️ Non enregistré : '+(e.message||e));}
+}
+function homeSideCard(onbCount){
+  const v=((state.client&&state.client.strategy)||{}).v2;
+  if(v&&isUnlocked('strategy'))return `<div class="section-title">Ta stratégie</div><div class="card" style="cursor:pointer" onclick="go('strategy')"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO.compass}</svg></div><b style="font-weight:650">${v.status==='validated'?'Ta stratégie est prête':'Ta stratégie est en préparation'}</b><div class="lbl" style="font-size:12.5px;color:var(--muted);margin-top:2px">Ouvrir la stratégie →</div></div>`;
+  if(!isUnlocked('onboarding'))return '';
+  return `<div class="section-title">Onboarding</div><div class="card" style="cursor:pointer" onclick="go('onboarding')"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO.onb}</svg></div><b style="font-weight:650">Compléter mon profil stratégique</b><div class="lbl" style="font-size:12.5px;color:var(--muted);margin-top:2px">${onbCount} réponse(s) enregistrée(s)</div></div>`;
 }
 /* =================== ACCUEIL : « Cette semaine » + rappel de connexion =================== */
 const SA_EMAIL='wanderful-espace-client@wanderful-ads-v3.iam.gserviceaccount.com';
@@ -2487,12 +2535,13 @@ const VIEWS={
   },
   home(){
     const d=state.data,pend=d.content.filter(c=>c.status==='pending').length,_now=new Date(),planned=d.content.filter(c=>{if(!c.scheduled_at)return false;const t=new Date(c.scheduled_at);return t.getFullYear()===_now.getFullYear()&&t.getMonth()===_now.getMonth();}).length,unpaid=d.documents.filter(x=>x.kind!=='contrat'&&x.kind!=='devis'&&(docState(x)==='due'||docState(x)==='late')).length,onbCount=Object.values(state.onb||{}).filter(v=>v&&(''+v).trim()&&(!Array.isArray(v)||v.length)).length;
-    const kpis=[['Contenus à valider',pend,'Action requise','val'],['Posts planifiés',planned,'ce mois','cal'],['Réseaux reliés',d.social.filter(s=>s.connected).length,'comptes actifs','soc'],['Factures en attente',unpaid,'à régler','doc']];
-    if(isAgencyView())setTimeout(loadAgAlerts,0);
-    return '<div class="s2-wrap">'+(isAgencyView()?'<div id="agAlerts"></div>':'')+changeReqCard(d)+connectCard()+weekCard()+`<div class="grid g4" style="margin-bottom:22px">${kpis.map(k=>`<div class="card kpi"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO[k[3]]}</svg></div><b>${k[1]}</b><div class="lbl">${k[0]}</div>${k[1]>0?`<span class="trend">${k[2]}</span>`:''}</div>`).join('')}</div>
+    const ag=isAgencyView();
+    const kpis=[['Contenus à valider',pend,'Action requise','val'],['Posts planifiés',planned,'ce mois','cal']].concat(ag?[['Réseaux reliés',d.social.filter(s=>s.connected).length,'comptes actifs','soc']]:[]).concat([['Factures en attente',unpaid,'à régler','doc']]);
+    if(ag)setTimeout(loadAgAlerts,0);
+    return '<div class="s2-wrap">'+(ag?'<div id="agAlerts"></div>':'')+changeReqCard(d)+statusCard(d,pend)+(ag?connectCard()+weekCard():'')+`<div class="grid ${kpis.length===4?'g4':'g3'}" style="margin-bottom:22px">${kpis.map(k=>`<div class="card kpi"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO[k[3]]}</svg></div><b>${k[1]}</b><div class="lbl">${k[0]}</div>${k[1]>0?`<span class="trend">${k[2]}</span>`:''}</div>`).join('')}</div>
     <div class="grid" style="grid-template-columns:1.5fr 1fr;align-items:start">
       <div><div class="section-title">Activité récente</div><div class="card">${d.activity.length?d.activity.map(a=>`<div class="row"><span style="width:9px;height:9px;border-radius:50%;background:var(--${a.color||'accent'});flex-shrink:0"></span><div class="rmain"><b style="font-weight:500">${esc(a.message)}</b></div></div>`).join(''):'<div class="empty">Aucune activité.</div>'}</div></div>
-      <div><div class="section-title">Onboarding</div><div class="card" style="cursor:pointer" onclick="go('onboarding')"><div class="tile-ico" style="background:var(--accent-soft);color:var(--accent-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO.onb}</svg></div><b style="font-weight:650">Compléter mon profil stratégique</b><div class="lbl" style="font-size:12.5px;color:var(--muted);margin-top:2px">${onbCount} réponse(s) enregistrée(s)</div></div></div>
+      <div>${homeSideCard(onbCount)}</div>
     </div>`+'</div>';
   },
   onboarding(){
