@@ -520,6 +520,8 @@
   .s2-p90sum{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:14px 18px}
   .p90m>summary{list-style:none;cursor:pointer}.p90m>summary::-webkit-details-marker{display:none}
   .p90m>summary:after{content:'▾';color:var(--accent-ink);font-weight:700;transition:.15s}.p90m:not([open])>summary:after{transform:rotate(-90deg)}
+  .p90det{margin-top:6px}.p90det summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--accent-ink);list-style:none;display:inline-block}.p90det summary::-webkit-details-marker{display:none}.p90det summary:before{content:'▸ '}.p90det[open] summary:before{content:'▾ '}
+  .p90det ul{margin:6px 0 2px 18px}.p90det li{font-size:12.8px;font-weight:400;color:var(--ink-soft);line-height:1.55;margin-bottom:3px;text-decoration:none}
   .p90goal{margin:6px 0 4px;font-size:12.8px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:10px;padding:9px 12px;line-height:1.5}
   .p90d{display:inline-block;min-width:92px;font-size:11.5px;font-weight:700;color:var(--muted);margin-right:8px;text-transform:capitalize}
   .p90m{margin-bottom:16px}
@@ -1275,6 +1277,7 @@ async function seriesSet(k,field,val){
   const ok=await saveV2(v=>{(v.series||[]).forEach(f=>{if(f.k===k)f[field]=val.trim();});});
   if(ok)toast(DEMO?'Modifié (aperçu : non sauvegardé)':'✓ Enregistré');
 }
+function p90Det(p,x){const st=(p.det&&x.dk&&p.det[x.dk])||x.d||[];const all=(x.di?["L'idée : "+x.di]:[]).concat(st);if(!all.length)return '';return `<details class="p90det"><summary>Ce qu'il faut faire</summary><ul>${all.map(z=>`<li>${esc(z)}</li>`).join('')}</ul></details>`;}
 function p90Count(p){let n=0,d=0,g=0;(p.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(typeof x!=='object')return;n++;if(x.st==='done')d++;else if(x.st==='doing')g++;}));return `${d} / ${n} actions terminées · ${g} en cours`;}
 const P90_ST=[['todo','À faire'],['doing','En cours'],['done','Terminé']];
 function plan90View(p){
@@ -1287,7 +1290,7 @@ function plan90View(p){
     const _td=new Date().toISOString().slice(0,10),_last=its.length?its[its.length-1].due||'':'',_first=its.length?its[0].due||'':'';const _open=(state.p90Open&&state.p90Open[mi]!=null)?state.p90Open[mi]:((_first.slice(0,7)<=_td.slice(0,7)&&_last.slice(0,7)>=_td.slice(0,7))||(mi===0&&_first>_td));
     return `<details class="card p90m" ${_open?'open':''} ontoggle="(state.p90Open=state.p90Open||{})[${mi}]=this.open"><summary class="p90h"><span class="tg">${esc(m.m)}</span><h4>${esc(m.t)}</h4><span class="p90pct">${d}/${its.length}</span></summary><div class="p90bar"><i style="width:${pct}%"></i></div>${m.result?`<div class="p90goal">🎯 Le but du mois : ${esc(m.result)}</div>`:''}
       ${its.map(x=>`<div class="p90row st-${esc(x.st||'todo')}">
-        <div class="p90t">${x.due?`<span class="p90d">${esc(new Date(x.due+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short'}))}</span>`:''}${esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}</div>
+        <div class="p90t">${x.due?`<span class="p90d">${esc(new Date(x.due+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short'}))}</span>`:''}${esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}${p90Det(p,x)}</div>
         <div class="p90ctl">
           ${ed?`<div class="p90seg">${P90_ST.map(s=>`<button class="${(x.st||'todo')===s[0]?'on':''}" onclick="p90Set('${esc(x.id)}','st','${s[0]}')">${s[1]}</button>`).join('')}</div>
           <label class="p90f">Échéance<input type="date" value="${esc(x.due||'')}" onchange="p90Set('${esc(x.id)}','due',this.value)"></label>
