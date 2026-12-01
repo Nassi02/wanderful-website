@@ -2275,7 +2275,7 @@ function feedView(){
   igLoadMedia();
   const known=new Set(((state.data&&state.data.content)||[]).map(x=>x.ig_media_id).filter(Boolean));
   const live=((state.igMedia&&state.igMedia.items)||[]).filter(m=>!known.has(m.id));
-  if(!items.length&&!live.length)return h+nodata('Aucun contenu Instagram planifié','Les contenus Instagram avec une date apparaîtront ici.');
+  if(!items.length&&!live.length)return h+`<div class="fd-phone"><div class="fd-head"><div class="fd-av">${esc((state.client.initials||'').slice(0,2))}</div><div><b>${esc(acct&&acct.handle||state.client.name)}</b><small>Ta future grille Instagram</small></div></div><div class="fd-grid">${Array.from({length:9}).map((_,i)=>`<div class="fd-tile"><div class="fd-media"><div class="fd-ph"><small>${i<3?'Bientôt':''}</small></div></div></div>`).join('')}</div></div><p class="pil-note">Dès que tes premiers posts sont planifiés, ils prennent leur place ici, du plus récent (en haut à gauche) au plus ancien.</p>`;
   h+=`<div class="fd-phone"><div class="fd-head"><div class="fd-av">${esc((state.client.initials||'').slice(0,2))}</div><div><b>${esc(acct&&acct.handle||state.client.name)}</b><small>${items.length} publication(s) de l’espace${live.length?' + '+live.length+' déjà en ligne':''}</small></div></div><div class="fd-grid">${items.map(feedTile).join('')}${live.map(liveTile).join('')}</div></div>
   <p class="pil-note">Aperçu indicatif : Instagram recadre la grille en 3:4. ${state.ig?(state.igMedia&&state.igMedia.loading?'Chargement des publications déjà en ligne…':(state.igMedia&&state.igMedia.error?'Publications en ligne indisponibles : '+esc(state.igMedia.error):'Les cases « En ligne » viennent directement du compte Instagram.')):'Les publications déjà en ligne sur le compte s’afficheront ici une fois Instagram connecté.'}</p>`;
   return h;
@@ -2597,7 +2597,7 @@ const VIEWS={
   calendar(){
     const allMode=isAgencyView()&&state.calAll;if(allMode&&!state._allContent){loadAllContent();return socAllToggle()+'<div class="card">Chargement de tous les clients…</div>';}
     const items=(allMode?state._allContent:(state.data.content||[])).slice().sort((a,b)=>(new Date(a.scheduled_at))-(new Date(b.scheduled_at)));
-    if(!items.length)return `<div class="sec-head"><h3>Calendrier éditorial</h3><p>Ton planning apparaîtra ici.</p></div><div class="card empty">Aucun contenu planifié.</div>`;
+
     const fitems=applyChanFilter(items).filter(i=>!state.calOk||['approved','published'].includes(i.status));const byWeek={};fitems.forEach(it=>{const w=it.week||0;(byWeek[w]=byWeek[w]||[]).push(it);});
     const view=state.calView||'month';
     let h=`<div class="sec-head"><h3>Calendrier</h3><p><b>Glisse</b> une idée sur un jour pour la planifier, ou un post d'un jour à l'autre. Clique sur un post pour le montage et la légende.</p></div>${socAllToggle()}<div class="vt"><button class="${view==='month'?'on':''}" onclick="state.calView='month';go('calendar')">📅 Mois</button><button class="${view==='list'?'on':''}" onclick="state.calView='list';go('calendar')">☰ Liste</button></div>`+chanFilterBar(items);
