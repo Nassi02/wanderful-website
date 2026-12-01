@@ -1163,7 +1163,8 @@ function renderNav(content){
 function lockedView(){return `<div class="locked-view"><div class="lk-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICO.lock}</svg></div><h3>Section verrouillée 🔒</h3><p>Cette partie de votre espace sera débloquée par votre agence <b>Wanderful</b> au fur et à mesure de votre accompagnement. Vous serez prévenu·e dès qu'elle sera disponible.</p></div>`;}
 function toggleNav(){document.body.classList.toggle('nav-open');}
 function closeNav(){document.body.classList.remove('nav-open');}
-function go(k){state.section=k;renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?quickIdea():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
+function go(k,noPush){const _prev=state.section;state.section=k;if(!noPush&&k!==_prev){try{history.pushState({wfSec:k},'');}catch(e){}}renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?quickIdea():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
+window.addEventListener('popstate',function(e){if(!state.data)return;var k=(e.state&&e.state.wfSec)||'home';if(k!==state.section)go(k,true);});
 const PICO={instagram:['ig-bg','◉'],facebook:['fb-bg','f'],tiktok:['tt-bg','♪'],youtube:['yt-bg','▶'],linkedin:['li-bg','in'],google:['gg-bg','G']};
 function pico(p){const x=PICO[p]||['tt-bg','•'];return `<div class="pico ${x[0]}">${x[1]}</div>`;}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),2400);}
