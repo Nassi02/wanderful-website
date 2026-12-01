@@ -587,7 +587,8 @@
   .hs-h{font-size:13px;font-weight:750;color:var(--ink);margin-bottom:8px}
   .hs-col ul{margin:0 0 0 16px}.hs-col li{font-size:13.2px;color:var(--ink-soft);line-height:1.5;margin-bottom:5px}
   .hs-col a{color:var(--accent-ink);font-weight:600;text-decoration:none}
-  .hs-tick{border:1px solid var(--line);background:#fff;border-radius:6px;width:20px;height:20px;font-size:11px;line-height:1;cursor:pointer;color:var(--green)}.hs-tick:hover{background:var(--green-soft)}
+  .hs-cb{width:16px;height:16px;vertical-align:-3px;cursor:pointer;accent-color:var(--green)}
+  .hs-col li.hs-done{color:var(--muted);text-decoration:line-through}
   .hs-ed{width:100%;min-height:64px;margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:9px;font:inherit;font-size:12.5px;resize:vertical;box-sizing:border-box;background:#fff}
   .hs-msg .hs-ed{margin:0;background:transparent}
   @media (max-width:760px){.hs-grid{grid-template-columns:1fr}}
@@ -1464,8 +1465,8 @@ function statusCard(d,pend){
   if(pend>0)autoTodo.push({t:pend+' contenu(s) à valider',k:'validation'});
   const chg=(d.content||[]).filter(c=>c.status==='changes_requested').length;
   if(chg)autoDone.push({t:chg+' demande(s) de modification reçue(s), en cours de correction'});
-  if(v&&v.plan90&&!next.length){const today=new Date().toISOString().slice(0,10),wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);const its=[];(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.st!=='done')its.push(x);}));its.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));let sel=its.filter(x=>x.due&&x.due<=wk&&(x.due>=new Date(Date.now()-14*864e5).toISOString().slice(0,10)||x.st==='doing'));if(sel.length<3)sel=sel.concat(its.filter(x=>x.due>wk).slice(0,3-sel.length));sel.slice(0,7).forEach(x=>autoNext.push({t:x.t,due:x.due,id:x.id,who:x.who,late:x.due<today}));}
-  const li=x=>`<li>${x.id&&ag?`<button class="hs-tick" title="Marquer comme fait" onclick="p90Set('${esc(x.id)}','st','done')">✓</button> `:''}${x.k?`<a href="#" onclick="go('${x.k}');return false">${esc(x.t)} →</a>`:esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}${x.due?` <small class="muted" style="${x.late?'color:#c0392b':''}">· ${esc(fmtDate(x.due))}</small>`:''}</li>`;
+  if(v&&v.plan90&&!next.length){const today=new Date().toISOString().slice(0,10),wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);const its=[];(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object')its.push(x);}));its.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));const wk0=new Date(Date.now()-7*864e5).toISOString().slice(0,10);let sel=its.filter(x=>x.due&&x.due<=wk&&(x.st==='done'?x.due>=today:(x.due>=wk0||x.st==='doing')));if(sel.filter(x=>x.st!=='done').length<3)sel=sel.concat(its.filter(x=>x.due>wk&&x.st!=='done').slice(0,3-sel.filter(x=>x.st!=='done').length));sel.slice(0,8).forEach(x=>autoNext.push({t:x.t,due:x.due,id:x.id,who:x.who,done:x.st==='done',late:x.st!=='done'&&x.due<today}));}
+  const li=x=>`<li${x.done?' class="hs-done"':''}>${x.id&&ag?`<input type="checkbox" class="hs-cb" title="${x.done?'Décocher : remettre à faire':'Cocher quand c’est fait'}" ${x.done?'checked':''} onchange="p90Set('${esc(x.id)}','st',this.checked?'done':'todo')"> `:(x.id&&x.done?'✅ ':'')}${x.k?`<a href="#" onclick="go('${x.k}');return false">${esc(x.t)} →</a>`:esc(x.t)}${x.who==='toi'?' <span class="tag t-amber">Toi</span>':''}${x.due?` <small class="muted" style="${x.late?'color:#c0392b':''}">· ${esc(fmtDate(x.due))}</small>`:''}</li>`;
   const col=(ico,title,auto,man,empty,key)=>{const items=auto.map(li).join('')+man.map(t=>`<li>${esc(t)}</li>`).join('');
     return `<div class="hs-col"><div class="hs-h">${ico} ${title}</div>${items?`<ul>${items}</ul>`:`<p class="muted" style="font-size:13px">${empty}</p>`}${ag?`<textarea class="hs-ed" placeholder="Une ligne par point" onchange="homeSet('${key}',this.value)">${esc(h[key]||'')}</textarea>`:''}</div>`;};
   const msg=(h.msg||'').trim();
