@@ -670,6 +670,15 @@
   .tt-set .tt-row>span{flex:0 0 150px}
   .tt-bg{background:#16161d;color:#fff}
   @media(max-width:1100px){.grid.g3.igg{grid-template-columns:1fr}}
+  .if-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .if-form{margin-bottom:16px;display:grid;gap:10px}
+  .if-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .if-form input:not([type=file]),.if-form select,.if-form textarea{font:inherit;font-size:14px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;box-sizing:border-box}
+  .if-form #ifTitle{flex:1;min-width:220px;font-weight:600}
+  .if-form textarea{width:100%;min-height:110px;resize:vertical}
+  .kb-note{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin-top:4px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+  .kb-card video.kb-img{display:block;width:100%;background:#000}
+  .kb-card .kb-img,.kb-card .kb-th{margin-bottom:8px}
 </style>
 <style>
 .v2-banner{background:#6a52d8;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:6px 10px}
@@ -1171,7 +1180,7 @@ function renderNav(content){
 function lockedView(){return `<div class="locked-view"><div class="lk-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICO.lock}</svg></div><h3>Section verrouillée 🔒</h3><p>Cette partie de votre espace sera débloquée par votre agence <b>Wanderful</b> au fur et à mesure de votre accompagnement. Vous serez prévenu·e dès qu'elle sera disponible.</p></div>`;}
 function toggleNav(){document.body.classList.toggle('nav-open');}
 function closeNav(){document.body.classList.remove('nav-open');}
-function go(k,noPush){const _prev=state.section;state.section=k;if(!noPush&&k!==_prev){try{history.pushState({wfSec:k},'');}catch(e){}}renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?quickIdea():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
+function go(k,noPush){const _prev=state.section;state.section=k;if(!noPush&&k!==_prev){try{history.pushState({wfSec:k},'');}catch(e){}}renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?ideaForm():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
 window.addEventListener('popstate',function(e){if(!state.data)return;var k=(e.state&&e.state.wfSec)||'home';if(k!==state.section)go(k,true);});
 const PICO={instagram:['ig-bg','◉'],facebook:['fb-bg','f'],tiktok:['tt-bg','♪'],youtube:['yt-bg','▶'],linkedin:['li-bg','in'],google:['gg-bg','G']};
 function pico(p){const x=PICO[p]||['tt-bg','•'];return `<div class="pico ${x[0]}">${x[1]}</div>`;}
@@ -2908,6 +2917,21 @@ async function calOpen(id,cid){if(!state.client||!cid||cid===state.client.id){op
 
 /* ==== V3 : idées rapides, glisser-déposer, plan simple ==== */
 function quickIdea(){return `<div class="qi" ondragover="if([...event.dataTransfer.types].includes('Files')){event.preventDefault();this.classList.add('fdrop')}" ondragleave="this.classList.remove('fdrop')" ondrop="if(event.dataTransfer.files.length){event.preventDefault();this.classList.remove('fdrop');qiAdd(event.dataTransfer.files[0])}"><input id="qiIn" placeholder="💡 Colle un lien Insta / TikTok, écris ton idée, ou dépose une vidéo ici" onkeydown="if(event.key==='Enter')qiAdd()"><select id="qiType" aria-label="Format"><option value="Reel|Instagram">Reel Instagram</option><option value="Story|Instagram">Story</option><option value="Reel|TikTok">TikTok</option><option value="Carrousel|Instagram">Carrousel</option><option value="Post|LinkedIn">LinkedIn</option></select><label class="sbtn ghost qi-file" title="Ajouter une vidéo ou une capture d'écran téléchargée">🎞 Vidéo / capture<input type="file" hidden accept="video/*,image/*" onchange="if(this.files[0])qiAdd(this.files[0]);this.value=''"></label><button class="sbtn ok" onclick="qiAdd()">+ Ajouter</button></div>`;}
+function ideaForm(){if(!isAgencyView())return '';const o=state.ifOpen;
+  if(!o)return `<div class="if-bar"><button class="sbtn ok" onclick="state.ifOpen=1;go('ideas');setTimeout(()=>{const e=document.getElementById('ifTitle');if(e)e.focus();},30)">+ Ajouter une idée</button><small class="muted">Un titre, ce que tu veux faire, et si tu veux une image ou une vidéo d'exemple. Pas de date : elle sera demandée au passage en « Contenu prêt ».</small></div>`;
+  return `<div class="card if-form"><div class="if-row"><input id="ifTitle" placeholder="Titre de l'idée (ex. Le mouvement qui protège ton dos)" maxlength="120"><select id="ifType" aria-label="Format"><option value="Reel|Instagram">Reel Instagram</option><option value="Story|Instagram">Story</option><option value="Reel|TikTok">TikTok</option><option value="Carrousel|Instagram">Carrousel</option><option value="Post|LinkedIn">LinkedIn</option></select></div>
+  <textarea id="ifText" placeholder="Explique l'idée : ce qu'on filme, ce qu'on dit, l'ambiance, un lien d'inspiration…"></textarea>
+  <div class="if-row"><label class="sbtn ghost">🎞 Image ou vidéo d'exemple (facultatif)<input type="file" id="ifFile" hidden accept="video/*,image/*" onchange="document.getElementById('ifFileName').textContent=this.files[0]?('📎 '+this.files[0].name):''"></label><span id="ifFileName" class="muted" style="font-size:12.5px"></span><span style="flex:1"></span><button class="sbtn ghost" onclick="state.ifOpen=0;go('ideas')">Annuler</button><button class="sbtn ok" id="ifBtn" onclick="ideaAdd()">Ajouter l'idée</button></div></div>`;}
+async function ideaAdd(){const ti=(document.getElementById('ifTitle').value||'').trim(),tx=(document.getElementById('ifText').value||'').trim(),f=(document.getElementById('ifFile').files||[])[0];
+  if(!ti&&!tx&&!f){toast('Écris au moins un titre ou un texte');return;}
+  let [type,platform]=document.getElementById('ifType').value.split('|');const link=(tx.match(/https?:\/\/\S+/)||[''])[0];
+  const brief={chans:[type==='Story'?'stories':platform.toLowerCase()]};if(tx)brief.idea_note=tx;if(link)brief.inspiration=link;
+  const row={client_id:state.client.id,title:(ti||tx.split('\n')[0]||'Idée').slice(0,120),status:'idea',platform,type,brief};
+  if(DEMO){if(f){toast('Envoi de fichier indisponible en démo');}row.id='d'+Date.now();state.data.content.push(row);state.ifOpen=0;go('ideas');return;}
+  const b=document.getElementById('ifBtn');if(b){b.disabled=true;b.textContent='Ajout…';}
+  const {data,error}=await sb.from('content_items').insert(row).select('*').single();if(error){toast('Erreur : '+error.message);if(b){b.disabled=false;b.textContent='Ajouter l\'idée';}return;}
+  state.data.content.push(data);if(state._allContent)state._allContent.push(data);state.ifOpen=0;
+  if(f){await inspUpload(data.id,f);return;}toast('💡 Idée ajoutée');go('ideas');}
 async function qiAdd(file){const el=document.getElementById('qiIn');const t=(el.value||'').trim();if(!t&&!file){el.focus();return;}
   const link=(t.match(/https?:\/\/\S+/)||[''])[0];const note=t.replace(link,'').trim();let [type,platform]=document.getElementById('qiType').value.split('|');
   if(link&&/tiktok/i.test(link)&&platform==='Instagram'&&type!=='Story')platform='TikTok';
@@ -2972,18 +2996,19 @@ function planSimple(){
   <button class="sbtn ghost" onclick="state.plFull=1;go('plan')">Voir le plan détaillé</button>`;}
 
 /* ==== V4 : tableau des idées (Idée -> Contenu -> Validation) ==== */
-const KB_COLS=[['idea','💡 Idées','Tes idées, sans date obligatoire. Glisse-les sur un jour depuis le Calendrier, ou choisis une date ici.'],['produced','🎬 Contenu prêt','Dépose la vidéo ou les photos sur la carte : elle passe ici toute seule.'],['pending','👀 Chez le client','Glisse une carte ici pour l\'envoyer en validation. Une fois validée, elle part dans le calendrier comme « Prêt ».']];
+const KB_COLS=[['idea','💡 Idées','Tes idées, sans date. La date est demandée au passage en « Contenu prêt ».'],['produced','🎬 Contenu prêt','Dépose la vidéo ou les photos sur la carte : elle passe ici toute seule.'],['pending','👀 Chez le client','Glisse une carte ici pour l\'envoyer en validation. Une fois validée, elle part dans le calendrier comme « Prêt ».']];
 function kbCol(it){if(it.status==='produced'||it.status==='changes_requested')return 'produced';if(it.status==='pending')return 'pending';if(it.status==='idea')return 'idea';return null;}
 function ideasBoard(){
   const all=(state.data.content||[]).filter(i=>kbCol(i)).sort((a,b)=>(itDay(a)||'0').localeCompare(itDay(b)||'0'));
   return `<div class="sec-head"><h3>Idées</h3><p>Ajoute une idée en une ligne, dépose le contenu dessus quand il est prêt, puis envoie-le au client. <a href="#" onclick="state.ideasOld=1;go('ideas');return false">Voir les fiches détaillées</a></p></div><div class="kb">`
   +KB_COLS.map(([k,t,h])=>{let L=all.filter(i=>kbCol(i)===k);if(k==='idea')L=ideaSort(L);return `<div class="kb-col" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="kbDrop(event,'${k}')"><div class="kb-h"><b>${t}</b> <span class="muted">${L.length}</span></div><small class="muted kb-help">${h}</small>${L.map(kbCard).join('')||'<div class="kb-empty">Rien ici</div>'}</div>`;}).join('')+`</div>`;}
 function kbCard(it){const insp=(it.brief||{}).inspiration,note=(it.brief||{}).idea_note,ml=mediaList(it),d=itDay(it),u=ml[0];
-  const thumb=u?(isVideo(u,it)?'<div class="kb-th">🎥 Contenu déposé</div>':`<img class="kb-img" src="${esc(u)}" alt="" loading="lazy">`):'';
+  const pv=u||(it.brief||{}).inspiration_file||'';const vid=pv&&(u?isVideo(u,it):/\.(mp4|mov|webm|m4v)(\?|$)/i.test(pv));
+  const thumb=pv?(vid?`<video class="kb-img" src="${esc(pv.split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`:(/\.pdf(\?|$)/i.test(pv)?'<div class="kb-th">📄 PDF déposé</div>':`<img class="kb-img" src="${esc(pv)}" alt="" loading="lazy">`)):'';
   return `<div class="kb-card${it.status==='changes_requested'?' req':''}" draggable="true" ondragstart="dragIt(event,'${it.id}')" ondragover="if([...event.dataTransfer.types].includes('Files')){event.preventDefault();event.stopPropagation();this.classList.add('fdrop')}" ondragleave="this.classList.remove('fdrop')" ondrop="kbFileDrop(event,'${it.id}')" onclick="openContentModal('${it.id}')">
-  ${it.status==='changes_requested'?'<span class="td-warn">Modif demandée</span>':''}<b>${esc(it.title)}</b>${note&&note!==it.title?`<small class="muted" style="display:block">${esc(note)}</small>`:''}${inspLinks(it)}${thumb}
-  <div class="kb-foot" onclick="event.stopPropagation()"><span class="muted">${esc(it.type||'')}</span><label class="kb-date">📅 <input type="date" value="${d||''}" aria-label="Date" onchange="dropOn(null,this.value||null,'${it.id}')"></label></div>
-  ${it.status!=='pending'?`<div class="kb-act" onclick="event.stopPropagation()"><label class="sbtn ghost">${u?'Changer le fichier':'📎 Ajouter le contenu'}<input type="file" hidden multiple accept="image/*,video/*,application/pdf" onchange="kbUpload('${it.id}',this.files)"></label>${it.status==='idea'&&!(it.brief||{}).inspiration_file?`<label class="sbtn ghost" title="La vidéo qui t'a inspirée (téléchargée ou enregistrée)">🎞 Inspiration<input type="file" hidden accept="video/*,image/*" onchange="inspUpload('${it.id}',this.files[0])"></label>`:''}${u?`<button class="sbtn ok" onclick="kbSend('${it.id}')">Envoyer au client</button>`:''}</div>`:''}</div>`;}
+  ${it.status==='changes_requested'?'<span class="td-warn">Modif demandée</span>':''}${thumb}<b>${esc(it.title)}</b>${note&&note!==it.title?`<div class="kb-note">${esc(note)}</div>`:''}${inspLinks(it)}
+  <div class="kb-foot" onclick="event.stopPropagation()"><span class="muted">${esc(it.type||'')}</span>${it.status==='idea'?'':`<label class="kb-date">📅 <input type="date" value="${d||''}" aria-label="Date" onchange="dropOn(null,this.value||null,'${it.id}')"></label>`}</div>
+  ${it.status!=='pending'?`<div class="kb-act" onclick="event.stopPropagation()"><label class="sbtn ghost">${u?'Changer le fichier':'📎 Ajouter le contenu'}<input type="file" hidden multiple accept="image/*,video/*,application/pdf" onchange="kbUpload('${it.id}',this.files)"></label>${it.status==='idea'&&!(it.brief||{}).inspiration_file?`<label class="sbtn ghost" title="Une image ou une vidéo d'exemple">🎞 Image / vidéo d'exemple<input type="file" hidden accept="video/*,image/*" onchange="inspUpload('${it.id}',this.files[0])"></label>`:''}${u?`<button class="sbtn ok" onclick="kbSend('${it.id}')">Envoyer au client</button>`:''}</div>`:''}</div>`;}
 async function kbFileDrop(ev,id){const fs=ev.dataTransfer.files;if(!fs||!fs.length)return;ev.preventDefault();ev.stopPropagation();ev.currentTarget.classList.remove('fdrop');kbUpload(id,fs);}
 async function kbUpload(id,files){const fs=[...files];if(!fs.length)return;const it=state.data.content.find(c=>c.id===id);if(!it)return;
   if(DEMO){toast('Envoi indisponible en démo');return;}
@@ -2992,7 +3017,7 @@ async function kbUpload(id,files){const fs=[...files];if(!fs.length)return;const
       await uploadXhr(path,f,(loaded)=>toast('Envoi du contenu… '+Math.round((done+loaded)/total*100)+' %'));done+=f.size;
       urls.push(sb.storage.from('content').getPublicUrl(path).data.publicUrl+'?t='+Date.now());}
     const upd={media_url:urls.length>1?JSON.stringify(urls):urls[0],media_type:fs[0].type,status:(it.status==='idea'||!it.status)?'produced':it.status};
-    const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error)throw error;Object.assign(it,upd);toast('✓ Contenu déposé');go(state.section);
+    const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error)throw error;Object.assign(it,upd);toast('✓ Contenu déposé');go(state.section);if(upd.status==='produced'&&!hasFutureDate(it))askSendDate(it,()=>go(state.section));
   }catch(e){toast('Erreur : '+(e.message||e));}}
 async function kbSetStatus(id,st){const it=state.data.content.find(c=>c.id===id);if(!it)return;
   if(!DEMO){const {error}=await sb.from('content_items').update({status:st}).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}it.status=st;}
@@ -3002,7 +3027,7 @@ async function kbSend(id){const it=state.data.content.find(c=>c.id===id);if(!it)
 async function kbDrop(ev,col){ev.preventDefault();ev.currentTarget.classList.remove('drop');if(ev.dataTransfer.files&&ev.dataTransfer.files.length)return;
   const id=ev.dataTransfer.getData('text/plain');const it=state.data.content.find(c=>c.id===id);if(!it||kbCol(it)===col)return;
   if(col==='pending')return kbSend(id);
-  if(col==='produced'){if(!mediaList(it).length){toast('Dépose d\'abord la vidéo ou les photos sur la carte');return;}await kbSetStatus(id,'produced');}
+  if(col==='produced'){if(!mediaList(it).length){toast('Dépose d\'abord la vidéo ou les photos sur la carte');return;}if(!hasFutureDate(it)){askSendDate(it,async()=>{await kbSetStatus(id,'produced');go(state.section);});return;}await kbSetStatus(id,'produced');}
   if(col==='idea')await kbSetStatus(id,'idea');
   go(state.section);}
 
@@ -3581,7 +3606,7 @@ function askSendDate(it,next){
   const ov=document.createElement('div');ov.id='sendDateOv';ov.className='modal-ov';ov.style.zIndex='10000';
   ov.onclick=e=>{if(e.target===ov)ov.remove();};
   ov.innerHTML=`<div class="modal" style="max-width:460px"><button class="modal-x" onclick="document.getElementById('sendDateOv').remove()">✕</button>
-    <div class="modal-head"><h3>📅 Date de publication</h3><small>${it.scheduled_at?'La date prévue est déjà passée.':'Ce contenu n’a pas encore de date.'} Choisis quand il doit être publié avant de l’envoyer au client.</small></div>
+    <div class="modal-head"><h3>📅 Date de publication</h3><small>${it.scheduled_at?'La date prévue est déjà passée.':'Ce contenu n’a pas encore de date.'} Choisis quand il doit être publié.</small></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" id="sd_date" value="${d}" style="flex:1;min-width:140px"><input type="time" id="sd_time" value="${t}" style="width:130px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end"><button class="sbtn ghost" onclick="document.getElementById('sendDateOv').remove()">Annuler</button><button class="sbtn ok" id="sd_ok">Enregistrer et envoyer →</button></div></div>`;
   document.body.appendChild(ov);
