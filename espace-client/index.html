@@ -74,7 +74,7 @@
   .nav-item:hover{background:#f6f3fe;color:var(--ink)}
   .nav-item.active{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
   .nav-item svg{width:18px;height:18px;flex-shrink:0}
-  .nav-item .badge{margin-left:auto;background:var(--coral);color:#fff;font-size:10.5px;font-weight:700;border-radius:20px;padding:1px 7px}
+  .nav-item .badge{margin-left:auto;background:#e5484d;color:#fff;font-size:10.5px;font-weight:700;border-radius:20px;padding:1px 7px}
   .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
   .to-site{text-decoration:none;color:var(--muted)}
   .to-site:hover{background:#f6f3fe;color:var(--ink)}
@@ -686,6 +686,8 @@
 .soc-tabs{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:16px;padding:4px;margin:0 0 18px}
 .soc-tabs button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:12px;cursor:pointer;color:var(--muted);min-height:38px}
 .soc-tabs button.on{background:#6a52d8;color:#fff}.soc-tabs .badge{margin-left:4px}
+.caption-box{white-space:pre-line}
+.cnt-red{display:inline-block;min-width:20px;padding:1px 7px;border-radius:999px;background:#e5484d;color:#fff !important;font-weight:800;font-size:.85em;line-height:1.55;text-align:center;margin-left:5px;opacity:1 !important;box-shadow:0 1px 4px rgba(229,72,77,.35)}
 .stg-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 14px}
 @media(max-width:760px){.stg-bar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center}
@@ -3039,7 +3041,7 @@ async function markPub(id){const it=(state.data.content||[]).concat(state._allCo
   if(!DEMO){const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}
   [state.data.content,state._allContent].forEach(a=>(a||[]).forEach(x=>{if(x.id===id)Object.assign(x,upd);}));toast(isVisuel(it)?'✓ Marqué comme utilisé':'✓ Marqué publié sur '+netShort(it)[2]);go(state.section);}
 async function unmarkPub(id){const it=(state.data.content||[]).concat(state._allContent||[]).find(x=>x.id===id);if(!it)return;const upd={status:'approved',published_at:null};if(!DEMO){const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}[state.data.content,state._allContent].forEach(a=>(a||[]).forEach(x=>{if(x.id===id)Object.assign(x,upd);}));toast('« Publié » annulé');go(state.section);} function socTabs(k){if(k!=='plan')state.plFull=0;if(k!=='ideas')state.ideasOld=0;const c=(state.data&&state.data.content)||[];const pend=c.filter(x=>x.status==='pending'||x.status==='changes_requested').length;
-  return `<div class="soc-tabs">`+SOC_TABS.filter(t=>(!t[2]||isAgencyView())&&isUnlocked(t[0])).map(t=>`<button class="${t[0]===k?'on':''}" onclick="go('${t[0]}')">${t[1]}${t[0]==='validation'&&pend?` <span class="badge">${pend}</span>`:''}</button>`).join('')+`</div>`;}
+  return `<div class="soc-tabs">`+SOC_TABS.filter(t=>(!t[2]||isAgencyView())&&isUnlocked(t[0])).map(t=>`<button class="${t[0]===k?'on':''}" onclick="go('${t[0]}')">${t[1]}${t[0]==='validation'&&pend?`<span class="cnt-red">${pend}</span>`:''}</button>`).join('')+`</div>`;}
 function nextAct(it){const ag=isAgencyView(),d=itDay(it),tm=String((it.brief||{}).time||''),past=d&&d<ymd(new Date()),h=/^\d{2}:\d{2}$/.test(tm)?' à '+tm.replace(':','h'):'';
   if(past&&it.status!=='published'&&it.status!=='idea')return ['late',it.status==='approved'?(ag?'En retard : publié ?':'Validé'):'Date passée · pas publié'];
   switch(it.status){
@@ -3131,8 +3133,8 @@ function valGroupOf(it){if(isVisuel(it))return 'vi';const p=String(it.platform||
 function isStory(it){return /story/i.test(it.type||'')||(chansOf(it).indexOf('stories')>=0&&chansOf(it).indexOf('instagram')<0);}
 function valGroups(items){const G={ig:{all:[],post:[],story:[]},li:{all:[]},tt:{all:[]},vi:{all:[]}};items.forEach(it=>{const k=valGroupOf(it);G[k].all.push(it);if(k==='ig')G.ig[isStory(it)?'story':'post'].push(it);});return G;}
 function valTabsBar(G){const T=[['ig','📸 Instagram + Facebook'],['li','💼 LinkedIn'],['tt','🎵 TikTok']].concat(G.vi.all.length?[['vi','🖼️ Visuels (pas des publications)']]:[]);
-  let h='<div class="vt" style="flex-wrap:wrap">'+T.map(([k,l])=>`<button class="${state.valTab===k?'on':''}" onclick="state.valTab='${k}';go('validation')">${l} <span style="opacity:.7">${G[k].all.length}</span></button>`).join('')+'</div>';
-  if(state.valTab==='ig')h+='<div class="vt" style="margin-left:10px">'+[['post','Posts'],['story','Stories']].map(([k,l])=>`<button class="${state.valKind===k?'on':''}" onclick="state.valKind='${k}';go('validation')">${l} <span style="opacity:.7">${G.ig[k].length}</span></button>`).join('')+'</div>';
+  let h='<div class="vt" style="flex-wrap:wrap">'+T.map(([k,l])=>`<button class="${state.valTab===k?'on':''}" onclick="state.valTab='${k}';go('validation')">${l} ${G[k].all.length?`<span class="cnt-red">${G[k].all.length}</span>`:`<span style="opacity:.7">0</span>`}</button>`).join('')+'</div>';
+  if(state.valTab==='ig')h+='<div class="vt" style="margin-left:10px">'+[['post','Posts'],['story','Stories']].map(([k,l])=>`<button class="${state.valKind===k?'on':''}" onclick="state.valKind='${k}';go('validation')">${l} ${G.ig[k].length?`<span class="cnt-red">${G.ig[k].length}</span>`:`<span style="opacity:.7">0</span>`}</button>`).join('')+'</div>';
   return '<div>'+h+'</div>';}
 function applyChanFilter(items){var c=state.chanFilter;if(!c||!CHAN[c])return items;return items.filter(function(it){return chansOf(it).indexOf(c)>=0;});}
 function chanFilterBar(items){
