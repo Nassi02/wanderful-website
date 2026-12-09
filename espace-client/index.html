@@ -3195,6 +3195,7 @@ function briefDetail(it){
   const body=(b.body||[]).filter(x=>x.s!=='Hook').map(x=>`<div class="bd-step"><span class="bd-s">${esc(x.s)}</span><span class="bd-t">${esc(x.t)}</span></div>`).join('');
   const lblBody=it.type==='Reel'?'🗣️ Script — ce que dire':'📱 Slides — ce que mettre';
   let h='';
+  if(b.pub_note)h+=`<div class="bd-block" style="background:#fff4e5;border:2px solid #f59e0b;border-radius:12px;padding:12px 14px"><div class="bd-lbl" style="color:#b45309">⚠️ À faire en programmant</div><div style="white-space:pre-line;font-size:13.5px;line-height:1.55;color:#3a2e26;word-break:break-word">${esc(b.pub_note)}</div></div>`;
   if(b.hook)h+=`<div class="bd-block"><div class="bd-lbl">🎬 Hook (accroche)</div><div class="bd-hook">${esc(b.hook)}</div></div>`;
   if(b.screenQuestions&&b.screenQuestions.length){
     const note=b.screenQuestionsNote?`<p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">${esc(b.screenQuestionsNote)}</p>`:'';
