@@ -679,6 +679,20 @@
   .kb-note{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin-top:4px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
   .kb-card video.kb-img{display:block;width:100%;background:#000}
   .kb-card .kb-img,.kb-card .kb-th{margin-bottom:8px}
+.lbx-wrap{position:relative}
+.lbx-open{position:absolute;top:8px;left:8px;z-index:3;border:0;border-radius:10px;background:rgba(0,0,0,.62);color:#fff;font:600 11.5px/1 inherit;font-family:inherit;padding:7px 10px;cursor:pointer}
+.lbx-open:hover{background:rgba(0,0,0,.8)}
+.lbx{display:none}
+.lbx.on{display:block;position:fixed;inset:0;z-index:9999}
+.lbx-bg{position:absolute;inset:0;background:rgba(10,10,14,.93)}
+.lbx-stage{position:absolute;inset:56px 64px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.lbx-stage img,.lbx-stage video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;pointer-events:auto;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.lbx-x{position:absolute;top:12px;right:14px;border:0;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer}
+.lbx-nav{position:absolute;top:50%;transform:translateY(-50%);border:0;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.lbx-nav.l{left:10px}.lbx-nav.r{right:10px}
+.lbx-nav:hover,.lbx-x:hover{background:rgba(255,255,255,.3)}
+.lbx-c{position:absolute;top:20px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;font-weight:600;background:rgba(255,255,255,.12);padding:5px 12px;border-radius:12px}
+@media(max-width:640px){.lbx-stage{inset:60px 6px 70px}.lbx-nav{top:auto;bottom:12px;transform:none}}
 </style>
 <style>
 .v2-banner{background:#6a52d8;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:6px 10px}
@@ -3252,25 +3266,41 @@ function crslSwipe(ev,id,phase){
   var sx=parseFloat(c.getAttribute('data-x'));if(isNaN(sx))return;
   var dx=x-sx;if(Math.abs(dx)>40)crslGo(id,dx<0?1:-1);
 }
+var LBX={};
+function lbxBtn(id){return '<button type="button" class="lbx-open" aria-label="Voir en grand" title="Voir en grand" onclick="event.stopPropagation();lbxOpen(\''+id+'\')">⤢ Voir en grand</button>';}
+function lbxOpen(id,start){var d=LBX[id];if(!d)return;var i=start;if(i==null){var c=document.getElementById('crsl_'+id);i=c?(parseInt(c.getAttribute('data-i'))||0):0;}
+  var o=document.getElementById('lbx');if(!o){o=document.createElement('div');o.id='lbx';document.body.appendChild(o);}
+  o.setAttribute('data-id',id);o.setAttribute('data-i',String(i));o.className='lbx on';document.body.style.overflow='hidden';lbxDraw();}
+function lbxDraw(){var o=document.getElementById('lbx');if(!o)return;var d=LBX[o.getAttribute('data-id')];if(!d)return;var n=d.urls.length,i=parseInt(o.getAttribute('data-i'))||0;i=(i+n)%n;o.setAttribute('data-i',String(i));
+  var u=d.urls[i],vid=d.vid||/\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(u);
+  var m=vid?'<video src="'+esc(u.split('#')[0])+'" controls autoplay playsinline></video>':'<img src="'+esc(u)+'" alt="">';
+  o.innerHTML='<div class="lbx-bg" onclick="lbxClose()"></div><div class="lbx-stage" ontouchstart="lbxSw(event,0)" ontouchend="lbxSw(event,1)">'+m+'</div>'
+   +'<button type="button" class="lbx-x" aria-label="Fermer" onclick="lbxClose()">✕</button>'
+   +(n>1?'<button type="button" class="lbx-nav l" aria-label="Précédente" onclick="lbxGo(-1)">‹</button><button type="button" class="lbx-nav r" aria-label="Suivante" onclick="lbxGo(1)">›</button><div class="lbx-c">'+(i+1)+' / '+n+'</div>':'');}
+function lbxGo(k){var o=document.getElementById('lbx');if(!o)return;o.setAttribute('data-i',String((parseInt(o.getAttribute('data-i'))||0)+k));lbxDraw();}
+function lbxClose(){var o=document.getElementById('lbx');if(o){o.className='lbx';o.innerHTML='';}document.body.style.overflow='';}
+function lbxSw(ev,e){var t=ev.changedTouches&&ev.changedTouches[0];if(!t)return;var o=document.getElementById('lbx');if(!e){o.setAttribute('data-x',String(t.clientX));return;}var dx=t.clientX-parseFloat(o.getAttribute('data-x'));if(Math.abs(dx)>40)lbxGo(dx<0?1:-1);}
+document.addEventListener('keydown',function(e){var o=document.getElementById('lbx');if(!o||o.className.indexOf('on')<0)return;if(e.key==='Escape')lbxClose();else if(e.key==='ArrowRight')lbxGo(1);else if(e.key==='ArrowLeft')lbxGo(-1);});
 function renderMedia(it){
   var urls=mediaList(it);if(!urls.length)return '';
   var isVid=String(it.media_type||'').startsWith('video');
+  LBX[String(it.id)]={urls:urls,vid:isVid};
   if(urls.length===1){
-    return isVid?'<video preload="metadata" controls playsinline src="'+esc(urls[0])+'#t=0.1" style="width:100%;border-radius:12px;max-height:440px;background:#000"></video>'
-                :'<img loading="lazy" decoding="async" src="'+esc(urls[0])+'" style="width:100%;border-radius:12px;display:block">';
+    return '<div class="lbx-wrap">'+lbxBtn(String(it.id))+(isVid?'<video preload="metadata" controls playsinline src="'+esc(urls[0])+'#t=0.1" style="width:100%;border-radius:12px;max-height:440px;background:#000"></video>'
+                :'<img loading="lazy" decoding="async" src="'+esc(urls[0])+'" style="width:100%;border-radius:12px;display:block;cursor:zoom-in" onclick="lbxOpen(\''+esc(String(it.id))+'\',0)">')+'</div>';
   }
   var id=String(it.id);
   var h='<div class="crsl" id="crsl_'+id+'" data-i="0" data-n="'+urls.length+'" style="position:relative;border-radius:12px;overflow:hidden;background:#0f0f14;touch-action:pan-y"'
       +' ontouchstart="crslSwipe(event,\''+id+'\',\'s\')" ontouchend="crslSwipe(event,\''+id+'\',\'e\')">';
   h+='<div class="crsl-track" style="display:flex;transition:transform .3s cubic-bezier(.4,0,.2,1)">';
-  for(var i=0;i<urls.length;i++){h+='<div style="min-width:100%;flex:0 0 100%"><img src="'+esc(urls[i])+'" loading="lazy" style="width:100%;display:block"></div>';}
+  for(var i=0;i<urls.length;i++){h+='<div style="min-width:100%;flex:0 0 100%"><img src="'+esc(urls[i])+'" loading="lazy" style="width:100%;display:block;cursor:zoom-in" onclick="lbxOpen(\''+id+'\','+i+')"></div>';}
   h+='</div>';
   h+='<button type="button" aria-label="Slide précédente" onclick="crslGo(\''+id+'\',-1)" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);border:0;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center">‹</button>';
   h+='<button type="button" aria-label="Slide suivante" onclick="crslGo(\''+id+'\',1)" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center">›</button>';
   h+='<div id="crslc_'+id+'" style="position:absolute;top:8px;right:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px">1 / '+urls.length+'</div>';
   h+='<div style="position:absolute;bottom:9px;left:0;right:0;display:flex;gap:5px;justify-content:center">';
   for(var j=0;j<urls.length;j++){h+='<span data-d="'+j+'" onclick="crslJump(\''+id+'\','+j+')" style="width:'+(j===0?'16px':'6px')+';height:6px;border-radius:3px;background:'+(j===0?'#fff':'rgba(255,255,255,.45)')+';cursor:pointer;transition:width .25s,background .25s"></span>';}
-  h+='</div></div>';
+  h+='</div>'+lbxBtn(id)+'</div>';
   return h;
 }
 function openIdeaModal(id){const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it)return;const b=it.brief||{};
