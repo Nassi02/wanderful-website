@@ -693,6 +693,21 @@
 .lbx-nav:hover,.lbx-x:hover{background:rgba(255,255,255,.3)}
 .lbx-c{position:absolute;top:20px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;font-weight:600;background:rgba(255,255,255,.12);padding:5px 12px;border-radius:12px}
 @media(max-width:640px){.lbx-stage{inset:60px 6px 70px}.lbx-nav{top:auto;bottom:12px;transform:none}}
+.ag-camps{margin-bottom:12px}.ag-ct{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:8px}
+.ag-crow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}.ag-crow:first-of-type{border-top:0}
+.ag-dot{width:10px;height:10px;border-radius:50%;flex:none}.ag-cd{color:var(--muted);font-size:12.5px}
+.ag-cs{margin-left:auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--muted)}.ag-cs.on{background:#dcf5e7;color:#14653a}.ag-cs.past{opacity:.6}
+.ag-x{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:13px}
+.ag-add{margin-bottom:12px}.ag-add summary{cursor:pointer;font-weight:700;font-size:13.5px}
+.ag-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.ag-form input,.ag-form select{border:1px solid var(--line);border-radius:9px;padding:7px 9px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}.ag-form #agT{flex:1;min-width:220px}.ag-form label{font-size:12.5px;color:var(--muted);display:flex;gap:5px;align-items:center}
+.ag-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:0 0 10px}.ag-leg span{display:inline-flex;align-items:center;gap:5px}.ag-sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ag-bar{color:#fff;font-size:10.5px;font-weight:700;line-height:1.2;padding:3px 6px;margin:0 -7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-bar.s{margin-left:0;border-radius:6px 0 0 6px}.ag-bar.e{margin-right:0;border-radius:0 6px 6px 0}.ag-bar.s.e{border-radius:6px}
+.ag-ev{border:1.5px solid;border-radius:8px;padding:4px 6px;font-size:11px;line-height:1.25;background:#fff8f1}.ag-ev small{display:block;color:var(--muted);font-weight:600}
+.ag-t{border-radius:8px;padding:4px 6px;font-size:11px;line-height:1.25;display:flex;flex-direction:column;gap:1px;cursor:default;min-width:0}.ag-t span{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;color:var(--ink)}.ag-t em{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.3px}
+.ag-t[onclick]{cursor:pointer}.ag-todo{background:#fff;border:1.5px dashed #8D7EF2}.ag-todo em{color:#6d5ce0}.ag-doing{background:#f1edff;border:1px solid #8D7EF2}.ag-doing em{color:#6d5ce0}
+.ag-done{background:#dcf5e7;border:1px solid #2fb872}.ag-done span{color:#14653a;text-decoration:none}.ag-done em{color:#14653a}.ag-late{background:#fff1f1;border:1.5px dashed #d65c5c}.ag-late em{color:#a12828}
+.ag-vis{border-style:solid}.ag-sw.ag-done{border:1px solid #2fb872}.ag-sw.ag-late{border:1px dashed #d65c5c}
+@media(max-width:760px){.ag-bar{margin:0;border-radius:6px}}
 </style>
 <style>
 .v2-banner{background:#6a52d8;color:#fff;font-size:12.5px;font-weight:600;text-align:center;padding:6px 10px}
@@ -1180,7 +1195,7 @@ function previewBar(){
   return `<div class="preview-bar">👁 Vous voyez l'espace exactement comme <b>${esc(state.client?state.client.name:'ce client')}</b> le voit — cadenas compris.<button onclick="togglePreview()">← Revenir en vue agence</button></div>`;
 }
 function clientUnlocked(){const u=state.client&&state.client.unlocked;return Array.isArray(u)?u:[];}
-function isUnlocked(k){return k==='home'||k==='access'||!LOCKABLE.includes(k)||isAgencyView()||clientUnlocked().includes(k);}
+function isUnlocked(k){if(k==='agenda')k='calendar';return k==='home'||k==='access'||!LOCKABLE.includes(k)||isAgencyView()||clientUnlocked().includes(k);}
 function renderNav(content){
   const pend=(content||[]).filter(c=>c.status==='pending').length+(content||[]).filter(c=>c.status==='changes_requested').length;
   let items=NAV.slice();
@@ -2623,7 +2638,7 @@ const VIEWS={
     const allMode=isAgencyView()&&state.calAll;if(allMode&&!state._allContent){loadAllContent();return socAllToggle()+'<div class="card">Chargement de tous les clients…</div>';}
     const items=(allMode?state._allContent:(state.data.content||[])).slice().sort((a,b)=>(new Date(a.scheduled_at))-(new Date(b.scheduled_at)));
 
-    const fitems=applyChanFilter(items).filter(i=>!state.calOk||['approved','published'].includes(i.status));const byWeek={};fitems.forEach(it=>{const w=it.week||0;(byWeek[w]=byWeek[w]||[]).push(it);});
+    const fitems=applyChanFilter(items).filter(i=>(state.chanFilter==='visuel'||!isVisuel(i))&&(!state.calOk||['approved','published'].includes(i.status)));const byWeek={};fitems.forEach(it=>{const w=it.week||0;(byWeek[w]=byWeek[w]||[]).push(it);});
     const view=state.calView||'month';
     let h=`<div class="sec-head"><h3>Calendrier</h3><p><b>Glisse</b> une idée sur un jour pour la planifier, ou un post d'un jour à l'autre. Clique sur un post pour le montage et la légende.</p></div>${socAllToggle()}<div class="vt"><button class="${view==='month'?'on':''}" onclick="state.calView='month';go('calendar')">📅 Mois</button><button class="${view==='list'?'on':''}" onclick="state.calView='list';go('calendar')">☰ Liste</button></div>`+chanFilterBar(items);
     if(view==='month')return h+stageBar(items)+quickIdea()+'<div class="cal-wrap"><div style="min-width:0">'+monthCal(fitems)+'</div>'+ideaCol(fitems.filter(i=>!itDay(i)))+'</div>';
@@ -2633,6 +2648,7 @@ const VIEWS={
     return h;
   },
   today(){if(!isAgencyView())return VIEWS.calendar();setTimeout(loadToday,0);return `<div class="sec-head"><h3>Aujourd'hui</h3><p>${state.client&&!isInternalClient(state.client)?'Ce qui doit partir aujourd\'hui pour <b>'+esc(state.client.name)+'</b> (heure suisse), plus les posts en retard. Pour voir tous les clients, sélectionne Wanderful.':'Tout ce qui doit partir aujourd\'hui, <b>tous clients confondus</b> (heure suisse), plus les posts en retard.'} Le bot Telegram t'envoie les mêmes rappels à l'heure.</p></div><div id="todayBox" class="card">Chargement…</div>`;},
+  agenda(){return agendaView();},
   feed(){return '<div class="s2-wrap">'+feedView()+'</div>';},
   social(){return '<div class="s2-wrap">'+socialView()+'</div>';
   },
@@ -2919,7 +2935,7 @@ function planView(){
 }
 
 /* ==== V2 : espace Social (onglets, étapes, aujourd'hui) ==== */
-const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux',1]];
+const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['agenda','Agenda projet'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux',1]];
 const SOC_KEYS=SOC_TABS.map(t=>t[0]);
 
 function socAllToggle(){const ok=!!state.calOk,f=`<button class="${ok?'':'on'}" onclick="state.calOk=false;go('calendar')">Tout</button><button class="${ok?'on':''}" onclick="state.calOk=true;go('calendar')">✅ Validés seulement</button>`;if(!isAgencyView())return `<div class="vt" style="margin-bottom:10px">${f}</div>`;const a=!!state.calAll;return `<div style="display:flex;gap:8px;flex-wrap:wrap"><div class="vt" style="margin-bottom:10px">${f}</div><div class="vt" style="margin-bottom:10px"><button class="${a?'':'on'}" onclick="state.calAll=false;go('calendar')">Ce client</button><button class="${a?'on':''}" onclick="state.calAll=true;state._allContent=null;go('calendar')">👥 Tous les clients</button></div></div>`;}
@@ -3100,6 +3116,55 @@ function typeNo(it){
 }
 function typeLabel(it){var n=typeNo(it);return esc((it&&it.type)||'')+(n?(' '+n):'');}
 function ctBadgeN(it){var n=typeNo(it),b=ctBadge(it&&it.type);return n?b.replace(/<\/span>$/,' '+n+'</span>'):b;}
+/* =================== AGENDA PROJET (tout ce qui n'est pas une publication) =================== */
+const AG_KINDS={campagne:['📣','Campagne','#7c5cff'],evenement:['📍','Évènement','#e0782f'],tournage:['🎬','Tournage','#c2410c'],site:['🌐','Site / Bsport','#0e7490'],info:['ℹ️','Info','#64748b']};
+function agV2(){return state.client&&state.client.strategy&&state.client.strategy.v2;}
+function agEvents(){const v=agV2();return (v&&Array.isArray(v.agenda))?v.agenda:[];}
+function agTasks(){const v=agV2();const out=[];if(v&&v.plan90)(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.due)out.push(x);}));return out;}
+function agShift(n){const m=state.agMonth||new Date();state.agMonth=new Date(m.getFullYear(),m.getMonth()+n,1);go('agenda');}
+function agTaskCls(x,today){if(x.st==='done')return 'ag-done';if(x.due<today)return 'ag-late';if(x.st==='doing')return 'ag-doing';return 'ag-todo';}
+function agTaskLbl(x,today){if(x.st==='done')return 'Fait';if(x.due<today)return 'En retard';if(x.st==='doing')return 'En cours';return 'À faire';}
+function agVisLbl(it){return it.status==='published'?'Utilisé':it.status==='approved'?'Validé':it.status==='pending'?'À valider':it.status==='changes_requested'?'Modif demandée':'En préparation';}
+async function agToggleTask(id,cur){if(!isAgencyView())return;await p90Set(id,'st',cur==='done'?'todo':'done');go('agenda',true);}
+async function agAdd(){
+  const g=id=>document.getElementById(id);const k=g('agK').value,t=g('agT').value.trim(),f=g('agF').value,to=g('agTo').value||f,h=g('agH').value.trim();
+  if(!t||!f){toast('Il faut au moins un titre et une date');return;}
+  if(to<f){toast('La date de fin est avant la date de début');return;}
+  const ok=await saveV2(v=>{v.agenda=Array.isArray(v.agenda)?v.agenda:[];v.agenda.push({id:'ag'+Date.now().toString(36),kind:k,t,from:f,to,time:h});});
+  if(ok)toast('✓ Ajouté à l’agenda');go('agenda',true);
+}
+async function agDel(id){if(!confirm('Retirer cet élément de l’agenda ?'))return;const ok=await saveV2(v=>{v.agenda=(v.agenda||[]).filter(e=>e.id!==id);});if(ok)toast('Retiré');go('agenda',true);}
+function agendaView(){
+  const today=ymd(new Date()),ag=isAgencyView(),F=state.agF||'all';
+  if(!state.agMonth){const n=new Date();state.agMonth=new Date(n.getFullYear(),n.getMonth(),1);}
+  const m=state.agMonth,first=new Date(m.getFullYear(),m.getMonth(),1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(),cells=Math.ceil((((first.getDay()+6)%7)+dim)/7)*7;
+  const mA=ymd(first),mB=ymd(new Date(m.getFullYear(),m.getMonth()+1,0));
+  const evs=agEvents().slice().sort((a,b)=>String(a.from).localeCompare(String(b.from)));
+  const ranges=evs.filter(e=>e.to&&e.to!==e.from);
+  const cname=(state.client&&state.client.name||'client').replace(/\s*Sàrl$/,'');
+  const tasks=agTasks().filter(x=>F==='all'||(F==='cl'?x.who==='toi':x.who!=='toi'));
+  const vis=(state.data.content||[]).filter(it=>isVisuel(it)&&itDay(it));
+  const byT={},byV={};tasks.forEach(x=>(byT[x.due]=byT[x.due]||[]).push(x));if(F!=='cl')vis.forEach(it=>{const k=itDay(it);(byV[k]=byV[k]||[]).push(it);});
+  let h=`<div class="sec-head"><h3>Agenda du projet</h3><p>Tout ce qui n'est <b>pas une publication</b> : campagnes, évènements, tournages, tâches de chacun et visuels à livrer (images Bsport, newsletter…), avec leur état de validation. Les posts et stories restent dans le <b>Calendrier</b>.</p></div>`;
+  h+=`<div class="vt"><button class="${F==='all'?'on':''}" onclick="state.agF='all';go('agenda')">Tout</button><button class="${F==='ag'?'on':''}" onclick="state.agF='ag';go('agenda')">✏️ Wanderful</button><button class="${F==='cl'?'on':''}" onclick="state.agF='cl';go('agenda')">👤 ${esc(cname)}</button></div>`;
+  // campagnes & temps forts du mois
+  const cur=evs.filter(e=>(e.to||e.from)>=mA&&e.from<=mB);
+  h+=`<div class="card ag-camps"><div class="ag-ct">Campagnes et temps forts de ${m.toLocaleDateString('fr-FR',{month:'long'})}</div>`+(cur.length?cur.map(e=>{const K=AG_KINDS[e.kind]||AG_KINDS.info,on=today>=e.from&&today<=(e.to||e.from),past=(e.to||e.from)<today;return `<div class="ag-crow"><span class="ag-dot" style="background:${K[2]}"></span><b>${K[0]} ${esc(e.t)}</b><span class="ag-cd">${dfr(e.from)}${e.to&&e.to!==e.from?' → '+dfr(e.to):''}${e.time?' · '+esc(e.time):''}</span><span class="ag-cs ${on?'on':past?'past':''}">${on?'En cours':past?'Terminé':'À venir'}</span>${ag?`<button class="ag-x" title="Retirer" onclick="agDel('${e.id}')">✕</button>`:''}</div>`;}).join(''):'<div class="muted" style="font-size:13px">Rien de prévu ce mois-ci.</div>')+`</div>`;
+  if(ag)h+=`<details class="card ag-add"><summary>➕ Ajouter une campagne, un évènement ou un tournage</summary><div class="ag-form"><select id="agK">${Object.entries(AG_KINDS).map(([k,v])=>`<option value="${k}">${v[0]} ${v[1]}</option>`).join('')}</select><input id="agT" placeholder="Titre (ex. Campagne cartes cadeaux de Noël)"><label>Du <input type="date" id="agF"></label><label>au <input type="date" id="agTo"></label><input id="agH" placeholder="Heure (facultatif)" style="max-width:150px"><button class="sbtn ok" onclick="agAdd()">Ajouter</button></div></details>`;
+  h+=`<div class="mcal-nav"><button onclick="agShift(-1)">‹</button><b>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button onclick="agShift(1)">›</button><button style="width:auto;padding:0 12px;font-size:12px;font-weight:700" onclick="state.agMonth=null;go('agenda')">Aujourd'hui</button></div>`;
+  h+=`<div class="ag-leg"><span><i class="ag-sw" style="background:#7c5cff"></i>Campagne</span><span>📍 Évènement</span><span>🎬 Tournage</span><span>✏️ Tâche Wanderful</span><span>👤 Tâche ${esc(cname)}</span><span>🖼️ Visuel à livrer</span><span><i class="ag-sw ag-done"></i>Fait / validé</span><span><i class="ag-sw ag-late"></i>En retard</span></div><div class="mcal">`+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div class="mcal-h">${x}</div>`).join('');
+  for(let i=0;i<cells;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),dow=(d.getDay()+6)%7;
+    const bars=ranges.filter(e=>k>=e.from&&k<=e.to).map(e=>{const K=AG_KINDS[e.kind]||AG_KINDS.info,lbl=(k===e.from||dow===0);return `<div class="ag-bar${k===e.from?' s':''}${k===e.to?' e':''}" style="background:${K[2]}" title="${esc(e.t)} · ${dfr(e.from)} → ${dfr(e.to)}">${lbl?esc(K[0]+' '+e.t):'&nbsp;'}</div>`;}).join('');
+    const days=evs.filter(e=>(!e.to||e.to===e.from)&&e.from===k).map(e=>{const K=AG_KINDS[e.kind]||AG_KINDS.info;return `<div class="ag-ev" style="border-color:${K[2]}"><b>${K[0]} ${esc(e.t)}</b>${e.time?`<small>${esc(e.time)}</small>`:''}</div>`;}).join('');
+    const ts=(byT[k]||[]).map(x=>`<div class="ag-t ${agTaskCls(x,today)}" ${ag?`onclick="agToggleTask('${x.id}','${x.st||''}')" title="Cliquer pour cocher / décocher"`:''}><span>${x.who==='toi'?'👤':'✏️'} ${esc(x.t)}</span><em>${agTaskLbl(x,today)}</em></div>`).join('');
+    const vs=(byV[k]||[]).map(it=>`<div class="ag-t ag-vis ${['approved','published'].includes(it.status)?'ag-done':it.status==='changes_requested'?'ag-late':'ag-todo'}" onclick="openContentModal('${it.id}')"><span>🖼️ ${esc(it.title||'Visuel')}</span><em>${agVisLbl(it)}</em></div>`).join('');
+    const any=bars||days||ts||vs;
+    h+=`<div class="mcal-d${d.getMonth()!==m.getMonth()?' out':''}${k===today?' today':''}${any?'':' empty'}"><div class="mcal-n">${d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')} ${d.getDate()}</div>${bars}${days}${vs}${ts}</div>`;}
+  h+=`</div>`;
+  return h;
+}
+
 function isVisuel(it){return /visuel/i.test((it&&it.type)||'');}
 function netsOf(it){if(isVisuel(it))return ['visuel'];var b=(it&&it.brief)||{};var n=Array.isArray(b.nets)?b.nets:null;var r;if(n&&n.length)r=n.slice();else{var p=String((it&&it.platform)||'instagram').toLowerCase();r=[p.indexOf('face')>=0?'facebook':(p.indexOf('linkedin')>=0?'linkedin':(p.indexOf('tiktok')>=0?'tiktok':'instagram'))];}if(r.indexOf('facebook')<0&&typeof fbIncluded==='function'&&fbIncluded(it)){var i=r.indexOf('instagram');r.splice(i+1,0,'facebook');}return r;}
 function netBadge(n){if(n==='visuel')return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef0e6;color:#4E5A35">\u{1F5BC}\uFE0F Visuel · pas une publication</span>';if(n==='tiktok')return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#ecebf2;color:#16161d">\u{1F3B5} TikTok</span>';if(n==='linkedin')return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e8f1f8;color:#0a66c2">\u{1F4BC} LinkedIn</span>';var fb=(n==='facebook');return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:'+(fb?'#e7f0fe':'#fdeef6')+';color:'+(fb?'#1b4bb8':'#b8317a')+'">'+(fb?'\u{1F4D8} Facebook':'\u{1F4F8} Instagram')+'</span>';}
