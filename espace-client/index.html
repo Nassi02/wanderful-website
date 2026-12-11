@@ -2648,7 +2648,7 @@ const VIEWS={
     return h;
   },
   today(){if(!isAgencyView())return VIEWS.calendar();setTimeout(loadToday,0);return `<div class="sec-head"><h3>Aujourd'hui</h3><p>${state.client&&!isInternalClient(state.client)?'Ce qui doit partir aujourd\'hui pour <b>'+esc(state.client.name)+'</b> (heure suisse), plus les posts en retard. Pour voir tous les clients, sélectionne Wanderful.':'Tout ce qui doit partir aujourd\'hui, <b>tous clients confondus</b> (heure suisse), plus les posts en retard.'} Le bot Telegram t'envoie les mêmes rappels à l'heure.</p></div><div id="todayBox" class="card">Chargement…</div>`;},
-  agenda(){return agendaView();},
+  agenda(){state.trkV='cal';return VIEWS.tracking();},
   feed(){return '<div class="s2-wrap">'+feedView()+'</div>';},
   social(){return '<div class="s2-wrap">'+socialView()+'</div>';
   },
@@ -2677,7 +2677,7 @@ const VIEWS={
   },
   tracking(){
     const sv=state.client&&state.client.strategy;
-    if(sv&&sv.v2&&sv.v2.plan90)return '<div class="s2-wrap">'+plan90View(sv.v2.plan90)+actionsView()+'</div>';
+    if(sv&&sv.v2&&sv.v2.plan90){const tv=state.trkV||'list';const tg=`<div class="vt" style="margin-bottom:14px"><button class="${tv==='list'?'on':''}" onclick="state.trkV='list';go('tracking')">📋 Plan jour par jour</button><button class="${tv==='cal'?'on':''}" onclick="state.trkV='cal';go('tracking')">📅 Agenda du projet</button></div>`;return '<div class="s2-wrap">'+tg+(tv==='cal'?agendaView():plan90View(sv.v2.plan90)+actionsView())+'</div>';}
     if(!DEMO||state.pil)return `<div class="sec-head"><h3>Suivi de projet</h3><p>Étapes de l\u2019accompagnement.</p></div>`+nodata('Suivi non construit','Les étapes de ce projet n\u2019ont pas encore été renseignées.')+actionsView();
     const tl=[['done','12 juin','Lancement de l\'accompagnement','Contrat signé, accès transmis, kickoff réalisé.'],['done','20 juin','Ligne éditoriale validée','Ton, thèmes et fréquence définis ensemble.'],['done','3 juil','Premiers contenus publiés','12 posts programmés, publication auto activée.'],['active','15 juil','Optimisation & validation','Contenus en attente de validation, campagne pub en préparation.'],['','24 juil','Shooting du menu d\'été','Séance photo pour alimenter le contenu d\'août.'],['','1 août','Première campagne pub','Lancement des pubs Instagram + Facebook géociblées.']];
     return `<div class="sec-head"><h3>Suivi de projet</h3><p>Où en est votre accompagnement, étape par étape.</p></div><div class="card" style="padding:22px 22px 4px"><div class="tl">${tl.map(t=>`<div class="step ${t[0]}"><div class="dot"></div><div class="when">${t[1]}</div><b>${t[2]}</b><small>${t[3]}</small></div>`).join('')}</div></div>`;
@@ -2935,7 +2935,7 @@ function planView(){
 }
 
 /* ==== V2 : espace Social (onglets, étapes, aujourd'hui) ==== */
-const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['agenda','Agenda projet'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux',1]];
+const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux',1]];
 const SOC_KEYS=SOC_TABS.map(t=>t[0]);
 
 function socAllToggle(){const ok=!!state.calOk,f=`<button class="${ok?'':'on'}" onclick="state.calOk=false;go('calendar')">Tout</button><button class="${ok?'on':''}" onclick="state.calOk=true;go('calendar')">✅ Validés seulement</button>`;if(!isAgencyView())return `<div class="vt" style="margin-bottom:10px">${f}</div>`;const a=!!state.calAll;return `<div style="display:flex;gap:8px;flex-wrap:wrap"><div class="vt" style="margin-bottom:10px">${f}</div><div class="vt" style="margin-bottom:10px"><button class="${a?'':'on'}" onclick="state.calAll=false;go('calendar')">Ce client</button><button class="${a?'on':''}" onclick="state.calAll=true;state._allContent=null;go('calendar')">👥 Tous les clients</button></div></div>`;}
@@ -3121,19 +3121,19 @@ const AG_KINDS={campagne:['📣','Campagne','#7c5cff'],evenement:['📍','Évèn
 function agV2(){return state.client&&state.client.strategy&&state.client.strategy.v2;}
 function agEvents(){const v=agV2();return (v&&Array.isArray(v.agenda))?v.agenda:[];}
 function agTasks(){const v=agV2();const out=[];if(v&&v.plan90)(v.plan90.months||[]).forEach(m=>(m.items||[]).forEach(x=>{if(x&&typeof x==='object'&&x.due)out.push(x);}));return out;}
-function agShift(n){const m=state.agMonth||new Date();state.agMonth=new Date(m.getFullYear(),m.getMonth()+n,1);go('agenda');}
+function agShift(n){const m=state.agMonth||new Date();state.agMonth=new Date(m.getFullYear(),m.getMonth()+n,1);go('tracking');}
 function agTaskCls(x,today){if(x.st==='done')return 'ag-done';if(x.due<today)return 'ag-late';if(x.st==='doing')return 'ag-doing';return 'ag-todo';}
 function agTaskLbl(x,today){if(x.st==='done')return 'Fait';if(x.due<today)return 'En retard';if(x.st==='doing')return 'En cours';return 'À faire';}
 function agVisLbl(it){return it.status==='published'?'Utilisé':it.status==='approved'?'Validé':it.status==='pending'?'À valider':it.status==='changes_requested'?'Modif demandée':'En préparation';}
-async function agToggleTask(id,cur){if(!isAgencyView())return;await p90Set(id,'st',cur==='done'?'todo':'done');go('agenda',true);}
+async function agToggleTask(id,cur){if(!isAgencyView())return;await p90Set(id,'st',cur==='done'?'todo':'done');go('tracking',true);}
 async function agAdd(){
   const g=id=>document.getElementById(id);const k=g('agK').value,t=g('agT').value.trim(),f=g('agF').value,to=g('agTo').value||f,h=g('agH').value.trim();
   if(!t||!f){toast('Il faut au moins un titre et une date');return;}
   if(to<f){toast('La date de fin est avant la date de début');return;}
   const ok=await saveV2(v=>{v.agenda=Array.isArray(v.agenda)?v.agenda:[];v.agenda.push({id:'ag'+Date.now().toString(36),kind:k,t,from:f,to,time:h});});
-  if(ok)toast('✓ Ajouté à l’agenda');go('agenda',true);
+  if(ok)toast('✓ Ajouté à l’agenda');go('tracking',true);
 }
-async function agDel(id){if(!confirm('Retirer cet élément de l’agenda ?'))return;const ok=await saveV2(v=>{v.agenda=(v.agenda||[]).filter(e=>e.id!==id);});if(ok)toast('Retiré');go('agenda',true);}
+async function agDel(id){if(!confirm('Retirer cet élément de l’agenda ?'))return;const ok=await saveV2(v=>{v.agenda=(v.agenda||[]).filter(e=>e.id!==id);});if(ok)toast('Retiré');go('tracking',true);}
 function agendaView(){
   const today=ymd(new Date()),ag=isAgencyView(),F=state.agF||'all';
   if(!state.agMonth){const n=new Date();state.agMonth=new Date(n.getFullYear(),n.getMonth(),1);}
@@ -3146,13 +3146,13 @@ function agendaView(){
   const tasks=agTasks().filter(x=>F==='all'||(F==='cl'?x.who==='toi':x.who!=='toi'));
   const vis=(state.data.content||[]).filter(it=>isVisuel(it)&&itDay(it));
   const byT={},byV={};tasks.forEach(x=>(byT[x.due]=byT[x.due]||[]).push(x));if(F!=='cl')vis.forEach(it=>{const k=itDay(it);(byV[k]=byV[k]||[]).push(it);});
-  let h=`<div class="sec-head"><h3>Agenda du projet</h3><p>Tout ce qui n'est <b>pas une publication</b> : campagnes, évènements, tournages, tâches de chacun et visuels à livrer (images Bsport, newsletter…), avec leur état de validation. Les posts et stories restent dans le <b>Calendrier</b>.</p></div>`;
-  h+=`<div class="vt"><button class="${F==='all'?'on':''}" onclick="state.agF='all';go('agenda')">Tout</button><button class="${F==='ag'?'on':''}" onclick="state.agF='ag';go('agenda')">✏️ Wanderful</button><button class="${F==='cl'?'on':''}" onclick="state.agF='cl';go('agenda')">👤 ${esc(cname)}</button></div>`;
+  let h=`<div class="sec-head"><h3>Agenda du projet</h3><p>Tout ce qui n'est <b>pas une publication</b> : campagnes, évènements, tournages, tâches de chacun et visuels à livrer (images Bsport, newsletter…), avec leur état de validation. Les posts et stories restent dans <b>Social → Calendrier</b>.</p></div>`;
+  h+=`<div class="vt"><button class="${F==='all'?'on':''}" onclick="state.agF='all';go('tracking')">Tout</button><button class="${F==='ag'?'on':''}" onclick="state.agF='ag';go('tracking')">✏️ Wanderful</button><button class="${F==='cl'?'on':''}" onclick="state.agF='cl';go('tracking')">👤 ${esc(cname)}</button></div>`;
   // campagnes & temps forts du mois
   const cur=evs.filter(e=>(e.to||e.from)>=mA&&e.from<=mB);
   h+=`<div class="card ag-camps"><div class="ag-ct">Campagnes et temps forts de ${m.toLocaleDateString('fr-FR',{month:'long'})}</div>`+(cur.length?cur.map(e=>{const K=AG_KINDS[e.kind]||AG_KINDS.info,on=today>=e.from&&today<=(e.to||e.from),past=(e.to||e.from)<today;return `<div class="ag-crow"><span class="ag-dot" style="background:${K[2]}"></span><b>${K[0]} ${esc(e.t)}</b><span class="ag-cd">${dfr(e.from)}${e.to&&e.to!==e.from?' → '+dfr(e.to):''}${e.time?' · '+esc(e.time):''}</span><span class="ag-cs ${on?'on':past?'past':''}">${on?'En cours':past?'Terminé':'À venir'}</span>${ag?`<button class="ag-x" title="Retirer" onclick="agDel('${e.id}')">✕</button>`:''}</div>`;}).join(''):'<div class="muted" style="font-size:13px">Rien de prévu ce mois-ci.</div>')+`</div>`;
   if(ag)h+=`<details class="card ag-add"><summary>➕ Ajouter une campagne, un évènement ou un tournage</summary><div class="ag-form"><select id="agK">${Object.entries(AG_KINDS).map(([k,v])=>`<option value="${k}">${v[0]} ${v[1]}</option>`).join('')}</select><input id="agT" placeholder="Titre (ex. Campagne cartes cadeaux de Noël)"><label>Du <input type="date" id="agF"></label><label>au <input type="date" id="agTo"></label><input id="agH" placeholder="Heure (facultatif)" style="max-width:150px"><button class="sbtn ok" onclick="agAdd()">Ajouter</button></div></details>`;
-  h+=`<div class="mcal-nav"><button onclick="agShift(-1)">‹</button><b>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button onclick="agShift(1)">›</button><button style="width:auto;padding:0 12px;font-size:12px;font-weight:700" onclick="state.agMonth=null;go('agenda')">Aujourd'hui</button></div>`;
+  h+=`<div class="mcal-nav"><button onclick="agShift(-1)">‹</button><b>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button onclick="agShift(1)">›</button><button style="width:auto;padding:0 12px;font-size:12px;font-weight:700" onclick="state.agMonth=null;go('tracking')">Aujourd'hui</button></div>`;
   h+=`<div class="ag-leg"><span><i class="ag-sw" style="background:#7c5cff"></i>Campagne</span><span>📍 Évènement</span><span>🎬 Tournage</span><span>✏️ Tâche Wanderful</span><span>👤 Tâche ${esc(cname)}</span><span>🖼️ Visuel à livrer</span><span><i class="ag-sw ag-done"></i>Fait / validé</span><span><i class="ag-sw ag-late"></i>En retard</span></div><div class="mcal">`+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div class="mcal-h">${x}</div>`).join('');
   for(let i=0;i<cells;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),dow=(d.getDay()+6)%7;
     const bars=ranges.filter(e=>k>=e.from&&k<=e.to).map(e=>{const K=AG_KINDS[e.kind]||AG_KINDS.info,lbl=(k===e.from||dow===0);return `<div class="ag-bar${k===e.from?' s':''}${k===e.to?' e':''}" style="background:${K[2]}" title="${esc(e.t)} · ${dfr(e.from)} → ${dfr(e.to)}">${lbl?esc(K[0]+' '+e.t):'&nbsp;'}</div>`;}).join('');
