@@ -1936,7 +1936,7 @@ function ttSettingsHtml(it,editable){
   if(!tt)return `<div class="tt-set"><small class="muted">TikTok n’est pas encore connecté pour ce projet : les réglages de publication apparaîtront ici.</small></div>`;
   const opts=(cr.privacy_level_options&&cr.privacy_level_options.length?cr.privacy_level_options:Object.keys(TT_PRIV));
   const dis=editable?'':'disabled';const id=esc(it.id);
-  const chk=(k,label,off)=>`<label class="tt-chk${off?' off':''}"><input type="checkbox" ${off?'disabled':''} ${!off&&s[k]!==false?'checked':''} ${dis} onchange="ttSave('${id}','${k}',this.checked)"> ${label}${off?' <small>(désactivé sur ce compte)</small>':''}</label>`;
+  const chk=(k,label,off)=>`<label class="tt-chk${off?' off':''}"><input type="checkbox" ${off?'disabled':''} ${!off&&s[k]===true?'checked':''} ${dis} onchange="ttSave('${id}','${k}',this.checked)"> ${label}${off?' <small>(désactivé sur ce compte)</small>':''}</label>`;
   const who=tt.username?'@'+esc(tt.username):esc(tt.display_name||'Compte TikTok');
   const brand=!!(s.brand_organic||s.brand_content);
   return `<div class="tt-set">
@@ -1958,6 +1958,8 @@ async function ttSave(id,k,v){
   if(k==='brand'){if(!v){s.brand_organic=false;s.brand_content=false;}else if(!s.brand_organic&&!s.brand_content)s.brand_organic=true;}
   else s[k]=v;
   if(s.brand_content&&s.privacy==='SELF_ONLY')s.privacy='';
+  /* Exigence TikTok : commentaires, duo et collage refusés tant qu'ils ne sont pas cochés */
+  ['comment','duet','stitch'].forEach(x=>{s[x]=s[x]===true;});
   b.tt=s;
   if(!DEMO){const {error}=await sb.from('content_items').update({brief:b}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}
   it.brief=b;state._ttDirty=true;
