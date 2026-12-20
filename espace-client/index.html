@@ -45,6 +45,9 @@
   .msg{font-size:13px;padding:11px 13px;border-radius:10px;margin-bottom:14px;display:none}
   .msg.err{background:#fdecef;color:#c0392b;display:block}
   .msg.ok{background:var(--green-soft);color:#0f7a52;display:block}
+  .pw-eye-wrap{position:relative}.field .pw-eye-wrap input{padding-right:46px}
+  .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:9px;padding:0}
+  .pw-eye:hover{color:var(--accent-ink)}.pw-eye:focus-visible{outline:2px solid var(--accent)}.pw-eye svg{width:19px;height:19px}
   .login-links{text-align:center;margin-top:16px;font-size:12.5px;color:var(--muted)}
   .login-links a{color:var(--accent-ink);font-weight:600;cursor:pointer}
   .login-links a:hover{text-decoration:underline}.login-links span{margin:0 8px;color:var(--faint)}
@@ -3857,6 +3860,22 @@ function wfStopIdleWatch(){
     });
   }, { threshold: 0.25 });
   vids.forEach(function(v){ io.observe(v); });
+})();
+</script>
+<script>
+/* Œil « afficher / masquer » sur tous les champs mot de passe */
+(function(){
+  var EYE='<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  document.querySelectorAll('input[type="password"]').forEach(function(i){
+    var w=document.createElement('div'),b=document.createElement('button');
+    w.className='pw-eye-wrap';i.parentNode.insertBefore(w,i);w.appendChild(i);
+    b.type='button';b.className='pw-eye';
+    function paint(){var v=i.type==='text',t=v?'Masquer le mot de passe':'Afficher le mot de passe';
+      b.setAttribute('aria-label',t);b.title=t;
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+EYE+(v?'<path d="M4 4l16 16"/>':'')+'</svg>';}
+    b.addEventListener('click',function(){i.type=i.type==='password'?'text':'password';paint();i.focus();});
+    paint();w.appendChild(b);
+  });
 })();
 </script>
 </body>
