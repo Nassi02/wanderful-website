@@ -1858,10 +1858,11 @@ function socialView(){
   const others=((state.data&&state.data.social)||[]).filter(s=>!['instagram','linkedin','tiktok','facebook'].includes((s.platform||'').toLowerCase()));
   return `<div class="sec-head"><h3>Réseaux & publication</h3><p>Connexions Instagram, Facebook, LinkedIn et TikTok, publication automatique des contenus validés et suivi.</p></div>
   <div class="grid g2 igg">${igCard()}${fbCard()}${liCard()}${ttCard()}</div>
+  ${state.tt?ttQueue():''}
   ${igQueue()}
   ${fbQueue()}
   ${liQueue()}
-  ${ttQueue()}
+  ${state.tt?'':ttQueue()}
   <div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 6px">Comment ça marche</div><ul class="s2-list"><li><span class="mk">1</span><span>Le contenu est produit, puis <b>validé par le client</b> dans l’espace.</span></li><li><span class="mk">2</span><span>À la date prévue (heure du contenu ou heure par défaut), il est <b>publié automatiquement</b> sur les réseaux cochés (Instagram, Facebook, LinkedIn, TikTok).</span></li><li><span class="mk">3</span><span>Le lien de la publication apparaît ici ; en cas d’échec, la raison s’affiche et rien n’est republié sans action.</span></li></ul><button class="sbtn ghost" onclick="go('feed')">Aperçu du feed →</button></div>
   ${others.length?`<div class="section-title">Autres réseaux <small class="muted">(saisis à la main — pas encore de publication automatique)</small></div><div class="grid g3">${others.map(s=>`<div class="plat"><div class="top">${pico(s.platform)}<div><b>${esc(s.handle||s.platform)}</b><small style="color:var(--muted);display:block">${s.followers?s.followers+' abonnés':'Non relié'}</small></div></div></div>`).join('')}</div>`:''}`;
 }
@@ -1991,7 +1992,7 @@ function ttQueue(){
   if(!items.length)return '';
   const ag=isAgencyView(),today=new Date();today.setHours(0,0,0,0);
   const open=items.filter(x=>x.tt_state!=='published').sort((a,b)=>(ttAt(a)||0)-(ttAt(b)||0));
-  const up=open.filter(x=>x.tt_state||!x.scheduled_at||(ttAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0));
+  const up=open.filter(x=>x.tt_state||!x.scheduled_at||(ttAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0)||(a.scheduled_at?0:(a.status==='approved'?0:1)-(b.status==='approved'?0:1)||String(a.title||'').localeCompare(String(b.title||''))));
   const recent=items.filter(x=>x.tt_state==='published').sort((a,b)=>new Date(b.tt_published_at)-new Date(a.tt_published_at)).slice(0,6);
   const row=it=>{const s=ttPlan(it),at=ttAt(it);
     const btn=s.k==='nodate'||s.k==='bad'?`<button class="sbtn ghost" onclick="openContentModal('${esc(it.id)}')">${s.k==='nodate'?'Choisir une date':'Corriger'}</button>`:(ag&&(it.status==='approved'||it.status==='published')&&state.tt&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ghost" onclick="ttPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'');
