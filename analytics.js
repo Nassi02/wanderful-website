@@ -5,6 +5,25 @@
 (function(){
   var ID = 'G-RZM7GFLT2K';
 
+  /* ---- 0. Visites internes : jamais mesurees ----
+     Un navigateur connecte a l'espace client (clients, Nassima) est ignore, et le reste
+     ensuite. ?interne=1 active le filtre a la main, ?interne=0 le retire. */
+  var interne = false;
+  try {
+    var q = /[?&]interne=([01])/.exec(location.search);
+    if(q){
+      if(q[1] === '1') localStorage.setItem('wf-interne', '1');
+      else localStorage.removeItem('wf-interne');
+    }
+    if(!(q && q[1] === '0')){
+      for(var i = 0; i < localStorage.length; i++){
+        if(/^sb-.+-auth-token$/.test(localStorage.key(i) || '')){ localStorage.setItem('wf-interne', '1'); break; }
+      }
+    }
+    interne = localStorage.getItem('wf-interne') === '1';
+  } catch(e){}
+  if(interne){ window.gtag = window.gtag || function(){}; return; }
+
   /* ---- 1. gtag.js ---- */
   window.dataLayer = window.dataLayer || [];
   function gtag(){ window.dataLayer.push(arguments); }
