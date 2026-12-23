@@ -162,6 +162,8 @@
   .opt-card .opt-t{font-weight:700;font-size:14px}.opt-card p{margin:0;font-size:13px;line-height:1.5;color:var(--ink-soft)}.opt-card .sbtn{margin-top:auto;width:100%}
   .opt-next textarea{display:block;width:100%;box-sizing:border-box;min-height:64px;margin:9px 0 6px;padding:9px 11px;border:1.5px solid #bfe6d3;border-radius:9px;font:inherit;font-size:14px;background:#fff;color:var(--ink);resize:vertical}.opt-next span{font-size:12px}
   .opt-next{margin-top:12px;padding:12px 14px;border-radius:12px;background:#e7f8f0;color:#14543a;font-size:13.5px;line-height:1.55}
+  .lg2.c-moved::before{background:#fdf0f0;border:1.5px dashed #c94b4b}.mcal-i.c-moved{background:#fdf0f0;border:1.5px dashed #c94b4b;color:#8c2323}.mcal-i.c-moved .na{color:#a12828;font-weight:700;background:none;white-space:normal;overflow:visible;line-height:1.3}.mcal-i.c-moved .mi-txt span{opacity:.75}
+  .mv-note{font-size:12px;color:#a12828;margin-top:5px;font-weight:600}.mv-note button{border:0;background:none;color:#a12828;cursor:pointer;font-size:12px}
   .opt-ed{margin-top:16px;padding:14px;border:1.5px dashed #d9ccf3;border-radius:14px}.opt-row{display:flex;gap:9px;align-items:flex-start;margin-bottom:10px}.opt-row input{width:100%;box-sizing:border-box;margin-bottom:5px;font:inherit;font-size:13px;padding:8px 10px;border:1.5px solid #e6dcf7;border-radius:9px;background:#fff;color:var(--ink)}
   .sbtn.danger{background:#e0567a;color:#fff}
   .ag-toolbar{margin-bottom:14px}
@@ -2656,7 +2658,7 @@ const VIEWS={
     let h=`<div class="sec-head"><h3>Calendrier</h3><p><b>Glisse</b> une idée sur un jour pour la planifier, ou un post d'un jour à l'autre. Clique sur un post pour le montage et la légende.</p></div>${socAllToggle()}<div class="vt"><button class="${view==='month'?'on':''}" onclick="state.calView='month';go('calendar')">📅 Mois</button><button class="${view==='list'?'on':''}" onclick="state.calView='list';go('calendar')">☰ Liste</button></div>`+chanFilterBar(items);
     if(view==='month')return h+stageBar(items)+quickIdea()+'<div class="cal-wrap"><div style="min-width:0">'+monthCal(fitems)+'</div>'+ideaCol(fitems.filter(i=>!itDay(i)))+'</div>';
     Object.keys(byWeek).map(Number).sort((a,b)=>a-b).forEach(w=>{
-      h+=`<div class="cal-week"><div class="cal-wlabel">Semaine ${w}</div>${byWeek[w].map(it=>`<div class="cal-item" onclick="openContentModal('${it.id}')">${ctBadgeN(it)}<div class="cal-main"><b>${esc(it.title)}</b><small>${esc(it.pillar||'')}</small><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">${chanBadges(it,1)}</div></div>${it.media_url?('<span class="cal-media">'+(mediaList(it).length>1?('🖼️ '+mediaList(it).length+' slides'):'📎 fichier prêt')+'</span>'):''}<span class="ct-status s-${it.status}">${statusLabel(it.status)}</span><span class="cal-date">${fmtDate(it.scheduled_at)}</span></div>`).join('')}</div>`;
+      h+=`<div class="cal-week"><div class="cal-wlabel">Semaine ${w}</div>${byWeek[w].map(it=>`<div class="cal-item" onclick="openContentModal('${it.id}')">${ctBadgeN(it)}<div class="cal-main"><b>${esc(it.title)}</b><small>${esc(it.pillar||'')}</small>${movedNote(it).replace(/<button.*?<\/button>/g,'')}<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">${chanBadges(it,1)}</div></div>${it.media_url?('<span class="cal-media">'+(mediaList(it).length>1?('🖼️ '+mediaList(it).length+' slides'):'📎 fichier prêt')+'</span>'):''}<span class="ct-status s-${it.status}">${statusLabel(it.status)}</span><span class="cal-date">${fmtDate(it.scheduled_at)}</span></div>`).join('')}</div>`;
     });
     return h;
   },
@@ -2892,6 +2894,19 @@ async function deleteDoc(i){
 }
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function itDay(it){return it&&it.scheduled_at?String(it.scheduled_at).slice(0,10):null;}
+/* ---------- Posts décalés : l'ancienne date garde une trace ---------- */
+function movedOf(it){const m=it&&it.brief&&it.brief.moved;return Array.isArray(m)?m.filter(x=>x&&x.from):[];}
+function moveMark(it,b,day){const old=itDay(it);if(!old||old===day||it.status==='idea'||it.status==='published')return b;if(movedOf({brief:b}).some(x=>x.from===day)){b.moved=movedOf({brief:b}).filter(x=>x.from!==day);return b;}b.moved=movedOf({brief:b}).filter(x=>x.from!==old&&x.from!==day).concat([{from:old,at:new Date().toISOString()}]);return b;}
+function moveLbl(it){const d=itDay(it);return d?'Décalé au '+fmtDate(d+'T12:00'):'Décalé · nouvelle date à venir';}
+function ghostCard(it){return `<div class="mcal-i c-moved" title="${esc(it.title)} — ${esc(moveLbl(it))}" onclick="calOpen('${it.id}','${it.client_id}')"><div class="mi-txt"><span>${state.calAll&&isAgencyView()?'<i class="ctag">'+esc(cliTag(it.client_id))+'</i>':''}${esc(it.title)}</span><em class="na">↪ ${esc(moveLbl(it))}</em></div></div>`;}
+function movedNote(it){const M=movedOf(it).filter(x=>x.from!==itDay(it));if(!M.length)return '';return '<div class="mv-note">'+M.map(x=>`<div>↪ Prévu d’abord le ${fmtDate(x.from+'T12:00')}${isAgencyView()?` <button type="button" aria-label="Retirer cette trace du calendrier" title="Retirer cette trace du calendrier" onclick="moveForget('${it.id}','${x.from}')">✕</button>`:''}</div>`).join('')+'</div>';}
+async function moveForget(id,from){const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it)return;const brief=Object.assign({},it.brief,{moved:movedOf(it).filter(x=>x.from!==from)});if(await optSave(it,{brief})){toast('✓ Trace retirée');openContentModal(id,1);}}
+function openMove(id){const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it)return;const old=document.getElementById('moveOv');if(old)old.remove();
+  const ov=document.createElement('div');ov.id='moveOv';ov.className='modal-ov';ov.style.zIndex='10000';ov.onclick=e=>{if(e.target===ov)ov.remove();};const t=/^\d{2}:\d{2}$/.test((it.brief||{}).time||'')?it.brief.time:'18:00';
+  ov.innerHTML=`<div class="modal" style="max-width:460px"><button class="modal-x" onclick="document.getElementById('moveOv').remove()">✕</button><div class="modal-head"><h3>↪ Décaler ce post</h3><small>Le calendrier garde une trace à la date de départ (${fmtDate(it.scheduled_at)}), pour que le client voie que c’était prévu.</small></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" id="mv_date" aria-label="Nouvelle date" style="flex:1;min-width:140px"><input type="time" id="mv_time" aria-label="Heure" value="${t}" style="width:130px"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end"><button class="sbtn ghost" onclick="doMove('${it.id}',1)">Date à décider</button><button class="sbtn ok" onclick="doMove('${it.id}')">Décaler à cette date</button></div></div>`;document.body.appendChild(ov);}
+async function doMove(id,later){const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it)return;const d=later?null:document.getElementById('mv_date').value,t=document.getElementById('mv_time').value;if(!later&&!d){toast('Choisis la nouvelle date');return;}
+  const brief=moveMark(it,Object.assign({},it.brief||{}),d);if(/^\d{2}:\d{2}$/.test(t||''))brief.time=t;
+  if(!await optSave(it,{scheduled_at:d?d+'T11:00:00+00:00':null,brief}))return;document.getElementById('moveOv').remove();closeContentModal();toast('↪ '+moveLbl(it));go(state.section);}
 function calShift(n){const m=state.calMonth||new Date();state.calMonth=new Date(m.getFullYear(),m.getMonth()+n,1);go('calendar');}
 function semPlan(){const P=state.client&&state.client.strategy&&state.client.strategy.plan_reseaux;return P&&P.semaine&&P.semaine.slots?P.semaine:null;}
 function slotsFor(k){const S=semPlan();if(!S||k<S.from||k>S.until)return [];const d=new Date(k+'T12:00'),wd=((d.getDay()+6)%7)+1;
@@ -2911,15 +2926,15 @@ function semaineCard(){const S=semPlan();if(!S)return '';const J=['','Lundi','Ma
   return `<div class="card" style="margin-bottom:14px"><b>Semaine type</b> <small class="muted">· Instagram, Facebook et TikTok · jusqu'au ${new Date(S.until+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</small><small class="muted" style="display:block;margin:2px 0 8px">Les créneaux vides apparaissent en pointillé dans le calendrier. Clique dessus pour y mettre une idée.</small>${rows}</div>`;}
 function colOf(it){const d=itDay(it),past=d&&d<ymd(new Date());if(it.status==='published')return 'c-pub';
   if(past)return 'c-late';const done=mediaList(it).length&&it.status==='approved';if(done)return /story/i.test(it.type||'')?'c-story':'c-ready';return 'c-todo';}
-const CAL_LEGEND=`<div class="cal-lg"><span class="lg2 c-todo">À faire / pas encore validé</span><span class="lg2 c-ready">Post prêt à publier</span><span class="lg2 c-story">Story prête à publier</span><span class="lg2 c-pub">✓ Publié</span><span class="lg2 c-late">En retard</span><span class="lg2 c-slot">Créneau libre</span></div>`;
+const CAL_LEGEND=`<div class="cal-lg"><span class="lg2 c-todo">À faire / pas encore validé</span><span class="lg2 c-ready">Post prêt à publier</span><span class="lg2 c-story">Story prête à publier</span><span class="lg2 c-pub">✓ Publié</span><span class="lg2 c-late">En retard</span><span class="lg2 c-moved">↪ Décalé</span><span class="lg2 c-slot">Créneau libre</span></div>`;
 function monthCal(items){
   if(!state.calMonth){const now=new Date();const fut=items.filter(i=>itDay(i)&&itDay(i)>=ymd(now));const d=fut.length?new Date(itDay(fut[0])+'T12:00'):now;state.calMonth=new Date(d.getFullYear(),d.getMonth(),1);}
   const m=state.calMonth,first=new Date(m.getFullYear(),m.getMonth(),1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
-  const by={};items.forEach(i=>{const k=itDay(i);if(k)(by[k]=by[k]||[]).push(i);});const today=ymd(new Date());
+  const by={},gh={};items.forEach(i=>{const k=itDay(i);if(k)(by[k]=by[k]||[]).push(i);if(i.status!=='idea')movedOf(i).forEach(x=>{if(x.from!==k)(gh[x.from]=gh[x.from]||[]).push(i);});});const today=ymd(new Date());
   const nd=items.filter(i=>!itDay(i));
   let h=`<div class="mcal-nav"><button onclick="calShift(-1)">‹</button><b>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button onclick="calShift(1)">›</button><button style="width:auto;padding:0 12px;font-size:12px;font-weight:700" onclick="state.calMonth=null;go('calendar')">Aujourd'hui</button></div>${CAL_LEGEND}<div class="mcal">`+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div class="mcal-h">${x}</div>`).join('');
   const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(),cells=Math.ceil((((first.getDay()+6)%7)+dim)/7)*7;for(let i=0;i<cells;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),L=by[k]||[];
-    h+=`<div class="mcal-d${d.getMonth()!==m.getMonth()?' out':''}${k===today?' today':''}${L.length?'':' empty'}" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="dropOn(event,'${k}')"><div class="mcal-n">${d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')} ${d.getDate()}</div>${k>=today&&!state.calAll?slotsFor(k).filter(x=>slotFree(x,L)).map(x=>slotCard(k,x)).join(''):''}${L.map(it=>{const ml=mediaList(it),u=ml[0],ch=chansOf(it),ic=(CHAN[ch[0]]||['•'])[0];const th=u&&!isVideo(u,it)&&!/\.pdf(\?|$)/i.test(u)?`<img src="${esc(u)}" loading="lazy" alt="">`:(u&&isVideo(u,it)?`<video src="${esc(u.split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="ph">${u&&/\.pdf/i.test(u)?'📄':ic}</div>`);const na=nextAct(it),tm=String((it.brief||{}).time||'');return `<div class="mcal-i s-${esc(it.status)} ${colOf(it)}" draggable="${it.status==='published'?'false':'true'}" ondragstart="dragIt(event,'${it.id}')" title="${esc(it.title)} — ${esc(na[1])}" onclick="calOpen('${it.id}','${it.client_id}')"><div class="thw">${th}<i class="nb" style="background:${netShort(it)[1]}">${netShort(it)[0]}</i></div><div class="mi-txt"><span>${state.calAll&&isAgencyView()?'<i class="ctag">'+esc(cliTag(it.client_id))+'</i>':''}${/^\d{2}:\d{2}$/.test(tm)?'<b>'+esc(tm.replace(':','h'))+'</b> ':''}${it.status==='published'?'✓ ':''}${esc(it.title)}</span><em class="na">${esc(na[1])}</em>${isAgencyView()&&it.status!=='published'&&it.status!=='idea'&&k<=today?`<button class="mk-pub" onclick="event.stopPropagation();markPub('${it.id}')">✓ ${na[0]==='late'?"C'est publié":'Publié'}</button>`:''}</div></div>`;}).join('')}</div>`;}
+    h+=`<div class="mcal-d${d.getMonth()!==m.getMonth()?' out':''}${k===today?' today':''}${L.length||gh[k]?'':' empty'}" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="dropOn(event,'${k}')"><div class="mcal-n">${d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')} ${d.getDate()}</div>${(gh[k]||[]).map(ghostCard).join('')}${k>=today&&!state.calAll?slotsFor(k).filter(x=>slotFree(x,L)).map(x=>slotCard(k,x)).join(''):''}${L.map(it=>{const ml=mediaList(it),u=ml[0],ch=chansOf(it),ic=(CHAN[ch[0]]||['•'])[0];const th=u&&!isVideo(u,it)&&!/\.pdf(\?|$)/i.test(u)?`<img src="${esc(u)}" loading="lazy" alt="">`:(u&&isVideo(u,it)?`<video src="${esc(u.split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="ph">${u&&/\.pdf/i.test(u)?'📄':ic}</div>`);const na=nextAct(it),tm=String((it.brief||{}).time||'');return `<div class="mcal-i s-${esc(it.status)} ${colOf(it)}" draggable="${it.status==='published'?'false':'true'}" ondragstart="dragIt(event,'${it.id}')" title="${esc(it.title)} — ${esc(na[1])}" onclick="calOpen('${it.id}','${it.client_id}')"><div class="thw">${th}<i class="nb" style="background:${netShort(it)[1]}">${netShort(it)[0]}</i></div><div class="mi-txt"><span>${state.calAll&&isAgencyView()?'<i class="ctag">'+esc(cliTag(it.client_id))+'</i>':''}${/^\d{2}:\d{2}$/.test(tm)?'<b>'+esc(tm.replace(':','h'))+'</b> ':''}${it.status==='published'?'✓ ':''}${esc(it.title)}</span><em class="na">${esc(na[1])}</em>${isAgencyView()&&it.status!=='published'&&it.status!=='idea'&&k<=today?`<button class="mk-pub" onclick="event.stopPropagation();markPub('${it.id}')">✓ ${na[0]==='late'?"C'est publié":'Publié'}</button>`:''}</div></div>`;}).join('')}</div>`;}
   h+=`</div>`;
   
   return h;
@@ -3017,7 +3032,7 @@ async function dropOn(ev,day,idArg){if(ev){ev.preventDefault();ev.currentTarget.
   if(it.status==='published'){toast('Ce post est déjà publié');return;}
   if(!day&&!itDay(it))return;if(day&&itDay(it)===day)return;
   const b=Object.assign({},it.brief||{});let upd;
-  if(day){if(!/^\d{2}:\d{2}$/.test(b.time||'')){const isS=/story/i.test(it.type||''),sl=slotsFor(day).find(x=>(x.k==='story')===isS);b.time=sl?(!isS&&chansOf(it).includes('tiktok')&&sl.tt?sl.tt:sl.time):(isS?'11:30':'12:15');}upd={scheduled_at:day+'T12:00:00+01:00',brief:b};}else upd={scheduled_at:null};
+  if(day){if(!/^\d{2}:\d{2}$/.test(b.time||'')){const isS=/story/i.test(it.type||''),sl=slotsFor(day).find(x=>(x.k==='story')===isS);b.time=sl?(!isS&&chansOf(it).includes('tiktok')&&sl.tt?sl.tt:sl.time):(isS?'11:30':'12:15');}upd={scheduled_at:day+'T12:00:00+01:00',brief:moveMark(it,b,day)};}else upd={scheduled_at:null,brief:moveMark(it,b,null)};
   if(!DEMO){const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}
   [state.data.content,state._allContent].forEach(a=>(a||[]).forEach(x=>{if(x.id===id){Object.assign(x,upd);if(upd.scheduled_at)x.scheduled_at=day+'T11:00:00+00:00';}}));
   toast(day?'📅 Planifié le '+new Date(day+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'💡 Sans date');go(state.section);}
@@ -3462,7 +3477,7 @@ function openContentModal(id,full){
     ${isAgencyView()&&it.media_url&&it.status!=='published'?optEditor(it):''}
     <div class="field" style="margin-top:16px"><label>${VIS?'📅 Date d\'utilisation':'📅 Date et heure de publication'}</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:3px"><input type="date" id="pd_date" value="${it.scheduled_at?new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich'}).format(new Date(it.scheduled_at)):''}" onchange="saveSchedule('${it.id}')" style="flex:1;min-width:140px"><input type="time" id="pd_time" value="${esc((it.brief&&it.brief.time)||'')}" onchange="saveSchedule('${it.id}')" style="width:130px"></div>
-      <div id="pd_hint" style="font-size:11px;color:var(--muted);margin-top:6px">${schedHint(it)}</div>
+      <div id="pd_hint" style="font-size:11px;color:var(--muted);margin-top:6px">${schedHint(it)}</div>${movedNote(it)}${isAgencyView()&&itDay(it)&&it.status!=='published'&&it.status!=='idea'?`<button type="button" class="sbtn ghost" style="margin-top:8px" onclick="openMove('${it.id}')">↪ Décaler ce post</button>`:''}
     </div>
     ${VIS?'<div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:#eef0e6;color:#4E5A35;font-size:13px;line-height:1.5"><b>🖼️ Visuel · pas une publication</b><br>Rien n\'est publié sur les réseaux : à valider seulement (Bsport, newsletter, site, affiche…).</div>':''}<div class="field" style="margin-top:16px${VIS?';display:none':''}"><label>🌐 Réseaux de publication</label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:3px">
@@ -3502,7 +3517,7 @@ function schedHint(it){
 async function saveSchedule(id){
   const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it)return;
   const d=(document.getElementById('pd_date')||{}).value||'',t=(document.getElementById('pd_time')||{}).value||'';
-  const brief=Object.assign({},it.brief||{});if(/^\d{2}:\d{2}$/.test(t))brief.time=t;else delete brief.time;
+  const brief=Object.assign({},it.brief||{});if(/^\d{2}:\d{2}$/.test(t))brief.time=t;else delete brief.time;moveMark(it,brief,d||null);
   const upd={scheduled_at:d?d:null,brief};
   if(d){const w=Number(it.week)||null;upd.week=w;}
   if(!DEMO){const {error}=await sb.from('content_items').update({scheduled_at:upd.scheduled_at,brief}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}
@@ -3589,8 +3604,9 @@ async function savePost(id){
   var cta=gv('pe_cta');if(cta)brief.cta=cta;
   var tags=gv('pe_tags');if(tags)brief.tags=tags;
   var ptime=gv('pe_time');if(/^\d{2}:\d{2}$/.test(ptime))brief.time=ptime;
-  if(editing){var it0=(state.data.content||[]).find(function(c){return String(c.id)===String(id);});if(it0&&it0.brief){['conducteur','conducteurNote','finalCut','finalCutNote','screenQuestions','screenQuestionsNote','motionDesign','nets','chans','caption_fb','notes','rev'].forEach(function(k){if(it0.brief[k]!=null&&brief[k]==null)brief[k]=it0.brief[k];});}}
+  if(editing){var it0=(state.data.content||[]).find(function(c){return String(c.id)===String(id);});if(it0&&it0.brief){['conducteur','conducteurNote','finalCut','finalCutNote','screenQuestions','screenQuestionsNote','motionDesign','nets','chans','caption_fb','caption_li','caption_tt','notes','rev','options','choice','choice_at','choice_ok','approved_at','ag_seen','moved','idea_note','format_note','goal','pub_note','mbs','fb_off','fb_link','fb_format','fb_media','fb_media_type','tiktok','inspiration','sound'].forEach(function(k){if(it0.brief[k]!=null&&brief[k]==null)brief[k]=it0.brief[k];});}}
   var week=gv('pe_week'),date=gv('pe_date');
+  if(editing&&it0)moveMark(it0,brief,date||null);
   var row={client_id:state.client.id,type:gv('pe_type')||'Reel',title:title,status:gv('pe_status')||'idea',platform:gv('pe_platform')||null,pillar:gv('pe_pillar')||null,caption:(document.getElementById('pe_caption').value||null),week:(week?parseInt(week,10):null),scheduled_at:(date?date:null),brief:brief};
   var btn=document.getElementById('pe_save');if(btn){btn.disabled=true;btn.textContent='...';}
   try{
@@ -3781,7 +3797,7 @@ function askSendDate(it,next){
   ov.querySelector('#sd_ok').onclick=async()=>{
     const dd=ov.querySelector('#sd_date').value,tt=ov.querySelector('#sd_time').value;
     if(!dd||!/^\d{2}:\d{2}$/.test(tt||'')){toast('Choisis une date et une heure');return;}
-    const brief=Object.assign({},it.brief||{},{time:tt});
+    const brief=moveMark(it,Object.assign({},it.brief||{},{time:tt}),dd);
     const probe=Object.assign({},it,{scheduled_at:dd+'T00:00:00+00:00',brief});
     if(igAt(probe).getTime()<Date.now()){toast('Cette date est déjà passée : choisis plus tard');return;}
     if(!DEMO){const {error}=await sb.from('content_items').update({scheduled_at:dd,brief}).eq('id',it.id);if(error){toast('Erreur : '+error.message);return;}}
@@ -3859,7 +3875,7 @@ async function approveWithDate(id){
   const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
   const d=(document.getElementById('nd_date')||{}).value,t=(document.getElementById('nd_time')||{}).value;
   if(!d||!/^\d{2}:\d{2}$/.test(t||'')){toast('Choisis une date et une heure');return;}
-  const brief=Object.assign({},it.brief||{},{time:t,approved_at:new Date().toISOString()});if(isAgencyView())brief.ag_seen=true;
+  const brief=moveMark(it,Object.assign({},it.brief||{},{time:t,approved_at:new Date().toISOString()}),d);if(isAgencyView())brief.ag_seen=true;
   const probe=Object.assign({},it,{scheduled_at:d+'T00:00:00+00:00',brief});
   if(igAt(probe).getTime()<Date.now()){toast('Cette heure est déjà passée : choisis plus tard');return;}
   if(!DEMO){const {error}=await sb.from('content_items').update({scheduled_at:d,brief,status:'approved'}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}
