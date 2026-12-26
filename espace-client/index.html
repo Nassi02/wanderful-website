@@ -1878,6 +1878,12 @@ function socialView(){
 /* =================== TIKTOK : compte + publication automatique des vidéos =================== */
 const TT_PRIV={PUBLIC_TO_EVERYONE:'Tout le monde',MUTUAL_FOLLOW_FRIENDS:'Amis (abonnements mutuels)',FOLLOWER_OF_CREATOR:'Abonnés',SELF_ONLY:'Moi uniquement (privé)'};
 const TT_NOTE='Tant que TikTok n’a pas validé l’app Wanderful (audit en cours), la publication directe ne fonctionne que si le compte TikTok est en privé, avec la visibilité « Moi uniquement ». L’envoi en brouillon fonctionne sans condition.';
+function ttMax(){return +(((state.tt||{}).creator||{}).max_video_post_duration_sec||0);}
+function ttDurTxt(x){x=Math.round(x);return x<60?x+' s':Math.floor(x/60)+' min'+(x%60?' '+(x%60)+' s':'');}
+function ttRedraw(id){document.querySelectorAll('[data-tt-for]').forEach(el=>{const k=el.getAttribute('data-tt-for');if(id!=null&&k!==String(id))return;const c=((state.data&&state.data.content)||[]).find(x=>String(x.id)===k);if(c)el.innerHTML=ttSettingsHtml(c,el.getAttribute('data-ed')==='1');});}
+/* Durée de la vidéo lue dans le navigateur, comparée au maximum autorisé par le compte TikTok */
+function ttProbe(it){const u=mediaList(it)[0];state._ttDur=state._ttDur||{};if(!u||!igIsVid(u)||u in state._ttDur)return;state._ttDur[u]=0;
+  const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>{if(isFinite(v.duration)){state._ttDur[u]=v.duration;ttRedraw(it.id);}v.removeAttribute('src');};v.src=u;}
 function ttSet(it){return ((it&&it.brief)||{}).tt||{};}
 function ttAt(it){if(!it.scheduled_at)return null;const tt=state.tt||{};
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich'}).format(new Date(it.scheduled_at));
@@ -1889,6 +1895,10 @@ function ttProblems(it){const m=mediaList(it),p=[],s=ttSet(it),tt=state.tt||{};
   if(!s.privacy)p.push('Visibilité TikTok à choisir');
   else if(state.tt&&!tt.audited&&s.mode!=='draft'&&s.privacy!=='SELF_ONLY')p.push('Avant validation de l’app par TikTok : « Moi uniquement » seulement');
   if(s.brand_content&&s.privacy==='SELF_ONLY')p.push('Un contenu de marque ne peut pas être privé');
+  if(s.brand&&!s.brand_organic&&!s.brand_content)p.push('Contenu commercial : choisir « Votre marque » ou « Contenu de marque »');
+  const mx=ttMax(),du=(state._ttDur||{})[m[0]];
+  if(mx&&du&&du>mx)p.push('Vidéo trop longue pour ce compte TikTok ('+ttDurTxt(du)+', maximum '+ttDurTxt(mx)+')');
+  if(tt.creator_error)p.push('TikTok n’accepte pas de publication sur ce compte pour le moment : réessayer plus tard');
   return p;}
 function ttPlan(it){
   const tt=state.tt,at=ttAt(it),pb=ttProblems(it);
@@ -1906,13 +1916,13 @@ function ttPlan(it){
 }
 async function ttLoad(id){state.tt=null;if(DEMO){state.tt=(window.PREVIEW_TT&&window.PREVIEW_TT[id])||null;return;}
   try{const {data,error}=await sb.rpc('tt_status',{cid:id});if(!error&&data&&data.length)state.tt=data[0];}catch(e){}}
-async function ttStart(){
+async function ttStart(direct){
   if(DEMO){toast('Aperçu : connexion non disponible');return;}
   const box=document.getElementById('ttLink');
   try{const {data,error}=await sb.functions.invoke('tiktok',{body:{action:'start',client_id:state.client.id}});
     if(error||!data||!data.url)throw new Error((data&&data.error)||(error&&error.message)||'Lien indisponible');
     try{localStorage.setItem('wf_ig_cid',state.client.id);}catch(e){}
-    state._ttUrl=data.url;state._msg=state._msg||{};
+    state._ttUrl=data.url;if(direct){window.location.href=data.url;return;}state._msg=state._msg||{};
     state._msg.tt=`Bonjour,\n\nPour que Wanderful puisse publier automatiquement vos vidéos validées sur votre compte TikTok, merci de le relier à votre espace client :\n\n1. Ouvrez ce lien (valable 7 jours) sur un appareil où vous êtes connecté(e) à votre compte TikTok :\n${data.url}\n2. Vérifiez que c’est le bon compte, puis acceptez les autorisations demandées\n\nAvant chaque publication, vous choisissez dans l’espace client qui peut voir la vidéo et si les commentaires, duos et collages sont autorisés. Rien n’est publié sans votre validation. Vous pouvez retirer cet accès à tout moment dans TikTok (Paramètres → Sécurité → Apps autorisées). Merci !`;
     if(box)box.innerHTML=`<div class="cn-f" style="flex-wrap:wrap"><button class="sbtn ok" onclick="window.location.href=state._ttUrl">Se connecter maintenant (compte TikTok ouvert sur cet appareil)</button><button class="sbtn ghost" onclick="navigator.clipboard.writeText(state._msg.tt).then(()=>toast('Message copié'),()=>toast('Copie impossible'))">Copier le message pour le client</button></div><small class="muted">Lien valable 7 jours, propre à ce projet (${esc(state.client.name)}).</small>`;
   }catch(e){toast('⚠️ '+(e.message||e));if(box)box.innerHTML=`<div class="pil-warn">⚠️ ${esc(e.message||String(e))}</div>`;}
@@ -1931,7 +1941,7 @@ async function ttDisconnect(btn){
 }
 async function ttRefreshCreator(){
   if(DEMO||!state.tt)return;
-  try{const {data}=await sb.functions.invoke('tiktok',{body:{action:'creator',client_id:state.client.id}});if(data&&data.creator)state.tt.creator=data.creator;}catch(e){}
+  try{const {data,error}=await sb.functions.invoke('tiktok',{body:{action:'creator',client_id:state.client.id}});if(data&&data.creator){state.tt.creator=data.creator;state.tt.creator_error=null;}else{let m=data&&data.error;if(!m&&error&&error.context){try{m=(await error.context.json()).error;}catch(e){}}if(m)state.tt.creator_error=m;}}catch(e){}
 }
 async function ttPublishNow(id,btn){
   if(btn&&btn.getAttribute('data-c')!=='1'){btn.setAttribute('data-c','1');btn.textContent='Confirmer : publier sur TikTok';return;}
@@ -1950,8 +1960,8 @@ function ttSettingsHtml(it,editable){
   const opts=(cr.privacy_level_options&&cr.privacy_level_options.length?cr.privacy_level_options:Object.keys(TT_PRIV));
   const dis=editable?'':'disabled';const id=esc(it.id);
   const chk=(k,label,off)=>`<label class="tt-chk${off?' off':''}"><input type="checkbox" ${off?'disabled':''} ${!off&&s[k]===true?'checked':''} ${dis} onchange="ttSave('${id}','${k}',this.checked)"> ${label}${off?' <small>(désactivé sur ce compte)</small>':''}</label>`;
-  const who=tt.username?'@'+esc(tt.username):esc(tt.display_name||'Compte TikTok');
-  const brand=!!(s.brand_organic||s.brand_content);
+  const nick=cr.nickname||tt.display_name;const who=(nick?esc(nick)+(tt.username?' · ':''):'')+(tt.username?'@'+esc(tt.username):'')||'Compte TikTok';
+  const brand=!!(s.brand||s.brand_organic||s.brand_content);ttProbe(it);
   return `<div class="tt-set">
     <div class="tt-acc">${tt.avatar_url?`<img src="${esc(tt.avatar_url)}" alt="">`:'<span class="pico tt-bg">♪</span>'}<div><b>${who}</b><small>Compte TikTok qui publiera cette vidéo</small></div></div>
     <div class="tt-row"><span>Qui peut voir la vidéo</span><select ${dis} onchange="ttSave('${id}','privacy',this.value)"><option value="">— choisir —</option>${opts.map(o=>`<option value="${o}" ${s.privacy===o?'selected':''} ${(!tt.audited&&s.mode!=='draft'&&o!=='SELF_ONLY')||(s.brand_content&&o==='SELF_ONLY')?'disabled':''}>${TT_PRIV[o]||o}</option>`).join('')}</select></div>
@@ -1960,15 +1970,26 @@ function ttSettingsHtml(it,editable){
     <div class="tt-row"><span>Mode</span><div class="p90seg"><button class="${s.mode!=='draft'?'on':''}" ${dis} onclick="ttSave('${id}','mode','direct')">Publier directement</button><button class="${s.mode==='draft'?'on':''}" ${dis} onclick="ttSave('${id}','mode','draft')">Envoyer en brouillon</button></div></div>
     <div class="tt-row"><span>Contenu commercial</span><label class="tt-chk"><input type="checkbox" ${brand?'checked':''} ${dis} onchange="ttSave('${id}','brand',this.checked)"> Cette vidéo fait la promotion d’une marque, d’un produit ou d’un service</label></div>
     ${brand?`<div class="tt-chks" style="margin:0 0 6px 0">${`<label class="tt-chk"><input type="checkbox" ${s.brand_organic?'checked':''} ${dis} onchange="ttSave('${id}','brand_organic',this.checked)"> Votre marque <small>(« Contenu promotionnel »)</small></label><label class="tt-chk"><input type="checkbox" ${s.brand_content?'checked':''} ${dis} onchange="ttSave('${id}','brand_content',this.checked)"> Contenu de marque — partenariat rémunéré <small>(« Partenariat rémunéré »)</small></label>`}</div>`:''}
-    ${brand&&!s.brand_organic&&!s.brand_content?'<small class="tt-note">Indique s’il s’agit de ta propre marque ou d’un partenariat.</small>':''}
-    <small class="muted">En publiant, vous acceptez la <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>${s.brand_content?' et la <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>':''} de TikTok.${cr.max_video_post_duration_sec?' Durée maximale sur ce compte : '+Math.round(cr.max_video_post_duration_sec/60)+' min.':''}</small>
-    ${editable&&isAgencyView()&&(it.status==='approved'||it.status==='published')&&it.tt_state!=='published'?(ttProblems(it).length?`<small class="tt-note">Pour publier : ${esc(ttProblems(it).join(' · '))}</small>`:`<div><button class="sbtn ok" onclick="ttPublishNow('${id}',this)">🎵 Publier maintenant sur TikTok</button></div>`):''}
+    ${brand&&!s.brand_organic&&!s.brand_content?'<small class="tt-note">Choisissez au moins une option : votre propre marque, un partenariat, ou les deux.</small>':''}
+    ${s.brand_organic||s.brand_content?`<small class="muted">Votre vidéo portera la mention « ${s.brand_content?'Partenariat rémunéré':'Contenu promotionnel'} ». Ce choix ne peut plus être changé après la publication.</small>`:''}
+    <small class="muted">En publiant, vous acceptez la <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>${s.brand_content?' et la <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>':''} de TikTok.${cr.max_video_post_duration_sec?' Durée maximale sur ce compte : '+ttDurTxt(cr.max_video_post_duration_sec)+'.':''}</small>
+    ${editable&&(it.status==='approved'||it.status==='published')&&it.tt_state!=='published'&&it.tt_state!=='processing'?(ttProblems(it).length?`<small class="tt-note">Pour publier : ${esc(ttProblems(it).join(' · '))}</small><div><button class="sbtn ok" disabled style="opacity:.45;cursor:not-allowed" title="${esc(ttProblems(it).join(' · '))}">🎵 Publier sur TikTok</button></div>`:`<div><button class="sbtn ok" onclick="ttPublishNow('${id}',this)">${s.mode==='draft'?'🎵 Envoyer en brouillon sur TikTok':'🎵 Publier sur TikTok'}</button></div><small class="muted">Rien ne part sans ce clic ou votre validation. Après l’envoi, TikTok peut mettre quelques minutes à afficher la vidéo.</small>`):''}
   </div>`;
 }
+/* Fenêtre « Publier sur TikTok » : aperçu, texte, réglages et accord, pour l'agence comme pour le client */
+function ttOpen(id){const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
+  document.getElementById('modalRoot').innerHTML=`<div class="modal-ov" onclick="if(event.target===this)closeContentModal()"><div class="modal"><button class="modal-x" onclick="closeContentModal()">✕</button>
+    <div class="modal-head"><b style="font-size:18px">Publier sur TikTok</b><small style="display:block">${esc(it.title||'')}</small></div>
+    <div class="modal-grid"><div class="modal-col"><div class="bd-lbl" style="margin-bottom:8px">Aperçu</div>${renderMedia(it)||'<div class="prod-empty">Aucune vidéo.</div>'}</div>
+    <div class="modal-col"><div class="field"><label>Texte TikTok</label><textarea id="ttCap" maxlength="2200" style="min-height:90px" onchange="ttCaption('${esc(it.id)}',this.value)">${esc(capFor(it,'tiktok'))}</textarea></div><div data-tt-for="${esc(it.id)}" data-ed="1">${ttSettingsHtml(it,true)}</div></div></div></div></div>`;
+  ttRefreshCreator().then(()=>ttRedraw(id));}
+async function ttCaption(id,v){const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;const b=Object.assign({},it.brief||{},{caption_tt:v});
+  if(!DEMO){const {error}=await sb.from('content_items').update({brief:b}).eq('id',id);if(error){toast('⚠️ '+error.message);return;}}
+  it.brief=b;ttRedraw(id);toast('✓ Texte TikTok enregistré');}
 async function ttSave(id,k,v){
   const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
   const b=Object.assign({},it.brief||{});const s=Object.assign({},b.tt||{});
-  if(k==='brand'){if(!v){s.brand_organic=false;s.brand_content=false;}else if(!s.brand_organic&&!s.brand_content)s.brand_organic=true;}
+  if(k==='brand'){s.brand=!!v;if(!v){s.brand_organic=false;s.brand_content=false;}}
   else s[k]=v;
   if(s.brand_content&&s.privacy==='SELF_ONLY')s.privacy='';
   /* Exigence TikTok : commentaires, duo et collage refusés tant qu'ils ne sont pas cochés */
@@ -1980,21 +2001,22 @@ async function ttSave(id,k,v){
   toast('✓ Réglage TikTok enregistré');
 }
 function ttConnectBody(){
+  if(!isAgencyView())return `<p class="muted" style="margin:8px 0 10px">Reliez votre propre compte TikTok pour publier vos vidéos d’ici. Vous choisissez les réglages de chaque vidéo et vous pouvez retirer l’accès à tout moment.</p><button class="sbtn ok" onclick="ttStart(true)">Connecter mon compte TikTok</button><div id="ttLink"></div>`;
   return `<ol class="cn-steps"><li>N’importe quel compte TikTok (personnel, créateur ou entreprise) peut être relié.</li>
   <li>Génère le lien de connexion de ce projet, puis connecte-toi (si tu as les accès du compte) ou envoie le message au client : <button class="sbtn ok" onclick="ttStart()">Générer le lien de connexion</button><div id="ttLink"></div></li>
   <li>Une fois connecté, active la publication automatique dans « Réseaux & publication ».</li></ol><small class="muted">${TT_NOTE}</small>`;
 }
 function ttCard(){
   const tt=state.tt,ag=isAgencyView();
-  if(!tt)return `<div class="card ig-card"><div class="ig-h"><span class="pico tt-bg">♪</span><div><b>TikTok</b><small>Non connecté — la publication automatique est inactive.</small></div></div>${ag?ttConnectBody():'<p class="muted" style="margin:8px 0 0">Wanderful vous enverra un lien pour relier votre compte.</p>'}</div>`;
+  if(!tt)return `<div class="card ig-card"><div class="ig-h"><span class="pico tt-bg">♪</span><div><b>TikTok</b><small>Non connecté — la publication automatique est inactive.</small></div></div>${ttConnectBody()}</div>`;
   return `<div class="card ig-card"><div class="ig-h">${tt.avatar_url?`<img class="ig-av" src="${esc(tt.avatar_url)}" alt="">`:'<span class="pico tt-bg">♪</span>'}<div><b>${tt.username?'@'+esc(tt.username):esc(tt.display_name||'TikTok')}</b><small>compte TikTok · connecté le ${dfr((tt.connected_at||'').slice(0,10))}</small></div>
     <span class="tag ${tt.status==='error'?'t-red':'t-green'}" style="margin-left:auto">${tt.status==='error'?'Problème de connexion':'Connecté'}</span></div>
-    ${tt.status==='error'?`<div class="pil-warn">⚠️ ${esc(tt.last_error||'')}${ag?' — reconnecte le compte avec le lien ci-dessous.':''}</div>${ag?ttConnectBody():''}`:''}
+    ${tt.status==='error'?`<div class="pil-warn">⚠️ ${esc(tt.last_error||'')}</div>${ttConnectBody()}`:''}
     ${!tt.audited?`<div class="pil-warn" style="background:#fff7e6">ℹ️ ${TT_NOTE}</div>`:''}
-    <div class="ig-set"><div class="ig-sw"><span>Publication automatique</span>${ag?`<div class="p90seg"><button class="${tt.publish_enabled?'':'on'}" onclick="ttSettings(false,null)">Désactivée</button><button class="${tt.publish_enabled?'on':''}" onclick="ttSettings(true,null)">Activée</button></div>`:`<b>${tt.publish_enabled?'Activée':'Désactivée'}</b>`}</div>
-    <div class="ig-sw"><span>Heure par défaut (Zurich)</span>${ag?`<input type="time" value="${esc(tt.default_time||'18:00')}" onchange="ttSettings(null,this.value)">`:`<b>${esc(tt.default_time||'18:00')}</b>`}</div></div>
+    <div class="ig-set"><div class="ig-sw"><span>Publication automatique</span><div class="p90seg"><button class="${tt.publish_enabled?'':'on'}" onclick="ttSettings(false,null)">Désactivée</button><button class="${tt.publish_enabled?'on':''}" onclick="ttSettings(true,null)">Activée</button></div></div>
+    <div class="ig-sw"><span>Heure par défaut (Zurich)</span><input type="time" value="${esc(tt.default_time||'18:00')}" onchange="ttSettings(null,this.value)"></div></div>
     <small class="muted">Seules les vidéos <b>validées</b>, cochées « TikTok » et dont la visibilité est choisie partent, à leur date. ${tt.publish_enabled&&tt.enabled_at?'Activée le '+dtfr(tt.enabled_at)+' : les contenus datés d’avant ne sont jamais publiés d’office.':''}</small>
-    ${ag?`<div style="margin-top:10px"><button class="wk-undo" onclick="ttDisconnect(this)">Déconnecter TikTok</button></div>`:''}</div>`;
+    <div style="margin-top:10px"><button class="wk-undo" onclick="ttDisconnect(this)">Déconnecter TikTok</button></div></div>`;
 }
 function ttQueue(){
   const items=((state.data&&state.data.content)||[]).filter(x=>netsOf(x).includes('tiktok'));
@@ -2004,7 +2026,7 @@ function ttQueue(){
   const up=open.filter(x=>x.tt_state||!x.scheduled_at||(ttAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0)||(a.scheduled_at?0:(a.status==='approved'?0:1)-(b.status==='approved'?0:1)||String(a.title||'').localeCompare(String(b.title||''))));
   const recent=items.filter(x=>x.tt_state==='published').sort((a,b)=>new Date(b.tt_published_at)-new Date(a.tt_published_at)).slice(0,6);
   const row=it=>{const s=ttPlan(it),at=ttAt(it);
-    const btn=s.k==='nodate'||s.k==='bad'?`<button class="sbtn ghost" onclick="openContentModal('${esc(it.id)}')">${s.k==='nodate'?'Choisir une date':'Corriger'}</button>`:(ag&&(it.status==='approved'||it.status==='published')&&state.tt&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ghost" onclick="ttPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'');
+    const btn=s.k==='nodate'||s.k==='bad'?`<button class="sbtn ghost" onclick="${s.k==='nodate'?'openContentModal':'ttOpen'}('${esc(it.id)}')">${s.k==='nodate'?'Choisir une date':(ag?'Corriger':'Choisir les réglages')}</button>`:((it.status==='approved'||it.status==='published')&&state.tt&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ok" onclick="ttOpen('${esc(it.id)}')">${s.k==='err'?'Réessayer':'Publier'}</button>`:'');
     return `<div class="igq-row"><div class="igq-when">${at?igDt(at):'<span style="color:#b45309">Sans date</span>'}</div><div class="igq-main" onclick="openContentModal('${esc(it.id)}')"><b>${esc(it.title||'')}</b><small>${TT_PRIV[ttSet(it).privacy]||'Visibilité à choisir'}</small>${s.d?`<small class="igq-err">${esc(s.d)}</small>`:''}</div><div class="igq-st"><span class="tag ${s.c}">${s.t}</span>${it.tt_permalink?`<a href="${esc(it.tt_permalink)}" target="_blank" rel="noopener">Voir ↗</a>`:''}${btn}</div></div>`;};
   return `<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Prochaines publications TikTok</div>${up.length?up.map(row).join(''):'<p class="muted">Aucune vidéo TikTok à venir.</p>'}
     ${recent.length?`<div class="section-title" style="margin:16px 0 8px">Dernières publications TikTok</div>${recent.map(row).join('')}`:''}</div>`;

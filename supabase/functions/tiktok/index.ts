@@ -1,8 +1,8 @@
 // Fonction Edge « tiktok » — Login Kit + Content Posting API
 //  GET  ?code&state             → retour OAuth : jeton, profil, options de publication, retour à l'espace client
-//  POST {action:'start'}        → lien de connexion signé (agence)
+//  POST {action:'start'}        → lien de connexion signé (agence ou client du projet)
 //  POST {action:'creator'}      → rafraîchit les options de publication du compte (agence ou client du projet)
-//  POST {action:'publish_now'}  → publie tout de suite une vidéo validée (agence)
+//  POST {action:'publish_now'}  → publie tout de suite une vidéo validée (agence ou client du projet)
 //  POST {cron:true}             → toutes les 5 min : publie les vidéos validées arrivées à l'heure, suit leur traitement, renouvelle les jetons
 // Secrets requis : TT_CLIENT_KEY, TT_CLIENT_SECRET.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -11,6 +11,7 @@ const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(SB_URL, (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SECRET_KEY'))!);
 const CLIENT_KEY = (Deno.env.get('TT_CLIENT_KEY') || '').trim();
 const CLIENT_SECRET = (Deno.env.get('TT_CLIENT_SECRET') || '').trim();
+const MEDIA_BASE = (Deno.env.get('TT_MEDIA_BASE') || '').trim().replace(/\/$/, '');
 const REDIRECT = SB_URL.replace(/\/$/, '') + '/functions/v1/tiktok';
 const BACK = 'https://wanderful-marketing.com/espace-client/';
 const SCOPES = 'user.info.basic,video.publish,video.upload';
@@ -136,7 +137,27 @@ function problems(it: any, conn: any) {
   if (!s.privacy) p.push('Visibilité TikTok à choisir');
   else if (!conn.audited && s.mode !== 'draft' && s.privacy !== 'SELF_ONLY') p.push('Tant que TikTok n’a pas validé l’app, seule la visibilité « Moi uniquement » est possible');
   if (s.brand_content && s.privacy === 'SELF_ONLY') p.push('Un contenu de marque (partenariat) ne peut pas être privé sur TikTok');
+  if (s.brand && !s.brand_organic && !s.brand_content) p.push('Contenu commercial : choisir « Votre marque » ou « Contenu de marque »');
   return p;
+}
+// Durée d'un MP4/MOV, lue dans l'en-tête « mvhd » (null si introuvable)
+function mp4Seconds(b: Uint8Array): number | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let p = 0, end = b.length;
+  while (p + 8 <= end) {
+    let n = v.getUint32(p), h = 8; const k = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    if (n === 1 && p + 16 <= end) { n = Number(v.getBigUint64(p + 8)); h = 16; } else if (n === 0) n = end - p;
+    if (n < h) return null;
+    if (k === 'moov') { end = Math.min(end, p + n); p += h; continue; }
+    if (k === 'mvhd') {
+      const o = p + h, v1 = b[o] === 1;
+      if (o + (v1 ? 32 : 20) > b.length) return null;
+      const scale = v.getUint32(o + (v1 ? 20 : 12)), dur = v1 ? Number(v.getBigUint64(o + 24)) : v.getUint32(o + 16);
+      return scale ? dur / scale : null;
+    }
+    p += n;
+  }
+  return null;
 }
 function tzOffset(ts: number) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ts)).map(x => [x.type, x.value]));
@@ -164,21 +185,26 @@ async function send(it: any, conn: any) {
   const res = await fetch(mediaOf(it)[0]);
   if (!res.ok) throw new Error('Vidéo introuvable (HTTP ' + res.status + ')');
   const bin = new Uint8Array(await res.arrayBuffer());
+  const secs = mp4Seconds(bin), max = cr.max_video_post_duration_sec;
+  if (!draft && max && secs && secs > max) throw new Error('Vidéo trop longue pour ce compte TikTok : ' + Math.round(secs) + ' s, maximum ' + max + ' s.');
   const size = bin.byteLength, MB = 1024 * 1024;
   const chunk = size <= 64 * MB ? size : 10 * MB, count = size <= 64 * MB ? 1 : Math.floor(size / chunk);
-  const source_info = { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunk, total_chunk_count: count };
+  // Avec un domaine de médias vérifié chez TikTok (TT_MEDIA_BASE), TikTok vient chercher la vidéo ; sinon envoi du fichier
+  const src = mediaOf(it)[0], pull = !!MEDIA_BASE && src.startsWith(SB_URL);
+  const source_info = pull ? { source: 'PULL_FROM_URL', video_url: MEDIA_BASE + src.slice(SB_URL.length) }
+    : { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunk, total_chunk_count: count };
   let d: any;
   if (draft) d = await tt('/post/publish/inbox/video/init/', token, { source_info });
   else {
     const post_info: Record<string, unknown> = {
       title: captionOf(it), privacy_level: s.privacy,
-      disable_comment: cr.comment_disabled || s.comment === false, disable_duet: cr.duet_disabled || s.duet === false, disable_stitch: cr.stitch_disabled || s.stitch === false,
+      disable_comment: cr.comment_disabled || s.comment !== true, disable_duet: cr.duet_disabled || s.duet !== true, disable_stitch: cr.stitch_disabled || s.stitch !== true,
       brand_content_toggle: !!s.brand_content, brand_organic_toggle: !!s.brand_organic,
     };
     if (s.cover_ms != null) post_info.video_cover_timestamp_ms = +s.cover_ms;
     d = await tt('/post/publish/video/init/', token, { post_info, source_info });
   }
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; !pull && i < count; i++) {
     const a = i * chunk, b = i === count - 1 ? size : a + chunk;
     const up = await fetch(d.upload_url, { method: 'PUT', headers: { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${a}-${b - 1}/${size}` }, body: bin.slice(a, b) });
     if (!up.ok && up.status !== 206 && up.status !== 201) throw new Error('Envoi de la vidéo refusé par TikTok (HTTP ' + up.status + ')');
@@ -272,6 +298,8 @@ Deno.serve(async (req) => {
   if (body.cron) return json({ ok: true, out: await cronRun() });
   const me = await whoAmI(req);
   if (!me) return json({ error: 'Non authentifié' }, 401);
+  // L'agence, ou le client pour son propre projet uniquement
+  const mine = (cid: string) => me.agency || (!!me.client_id && me.client_id === cid);
   if (body.action === 'creator') {
     const cid = body.client_id;
     if (!cid || (!me.agency && me.client_id !== cid)) return json({ error: 'Accès refusé' }, 403);
@@ -281,10 +309,10 @@ Deno.serve(async (req) => {
     try { const cr = await creatorInfo(conn.access_token); await admin.from('tt_connections').update({ creator: cr, updated_at: new Date().toISOString() }).eq('client_id', cid); return json({ creator: cr }); }
     catch (e) { return json({ error: (e as Error).message }, 400); }
   }
-  if (!me.agency) return json({ error: 'Réservé à la vue agence' }, 403);
   if (body.action === 'start') {
     if (!CLIENT_KEY || !CLIENT_SECRET) return json({ error: 'Les secrets TT_CLIENT_KEY et TT_CLIENT_SECRET ne sont pas encore enregistrés dans Supabase' }, 400);
     if (!body.client_id) return json({ error: 'client_id manquant' }, 400);
+    if (!mine(body.client_id)) return json({ error: 'Accès refusé' }, 403);
     const state = await signState({ c: body.client_id, u: me.id, e: Date.now() + 7 * 864e5 });
     const u = new URL('https://www.tiktok.com/v2/auth/authorize/');
     u.search = new URLSearchParams({ client_key: CLIENT_KEY, response_type: 'code', scope: SCOPES, redirect_uri: REDIRECT, state, disable_auto_auth: '1' }).toString();
@@ -292,7 +320,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === 'publish_now') {
     const { data: it } = await admin.from('content_items').select('*').eq('id', body.id).single();
-    if (!it) return json({ error: 'Contenu introuvable' }, 404);
+    if (!it || !mine(it.client_id)) return json({ error: 'Contenu introuvable' }, 404);
     if (it.status !== 'approved' && it.status !== 'published') return json({ error: 'Seuls les contenus validés peuvent être publiés' }, 400);
     if (it.tt_state === 'published') return json({ error: 'Déjà publié sur TikTok' }, 400);
     if (it.tt_state === 'processing' && !it.tt_publish_id) return json({ error: 'Publication déjà en cours' }, 400);
