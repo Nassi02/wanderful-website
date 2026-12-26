@@ -2985,7 +2985,7 @@ function planView(){
 }
 
 /* ==== V2 : espace Social (onglets, étapes, aujourd'hui) ==== */
-const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux',1]];
+const SOC_TABS=[['today',"Aujourd'hui",1],['calendar','Calendrier'],['validation','À valider'],['ideas','Idées'],['plan','Plan'],['feed','Feed'],['published','Publiés'],['social','Réseaux']];
 const SOC_KEYS=SOC_TABS.map(t=>t[0]);
 
 function socAllToggle(){const ok=!!state.calOk,f=`<button class="${ok?'':'on'}" onclick="state.calOk=false;go('calendar')">Tout</button><button class="${ok?'on':''}" onclick="state.calOk=true;go('calendar')">✅ Validés seulement</button>`;if(!isAgencyView())return `<div class="vt" style="margin-bottom:10px">${f}</div>`;const a=!!state.calAll;return `<div style="display:flex;gap:8px;flex-wrap:wrap"><div class="vt" style="margin-bottom:10px">${f}</div><div class="vt" style="margin-bottom:10px"><button class="${a?'':'on'}" onclick="state.calAll=false;go('calendar')">Ce client</button><button class="${a?'on':''}" onclick="state.calAll=true;state._allContent=null;go('calendar')">👥 Tous les clients</button></div></div>`;}
