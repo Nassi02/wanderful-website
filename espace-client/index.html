@@ -799,14 +799,15 @@
       <div class="field"><label>Email</label><input id="email" type="email" placeholder="vous@exemple.com" autocomplete="email"></div>
       <div class="field"><label>Mot de passe</label><input id="password" type="password" placeholder="••••••••" autocomplete="current-password"></div>
       <button id="loginBtn" class="btn" onclick="doLogin()">Se connecter</button>
-      <div class="login-links"><a onclick="forgotPw()">Mot de passe oublié ?</a></div>
+      <div class="login-links"><a onclick="forgotPw()">Mot de passe oublié ?</a> · <a onclick="showStep('stepSignup')">Créer un compte</a></div>
     </div>
     <div id="stepSignup" class="hidden">
-      <h2>Créer votre accès</h2><p class="sub">Choisissez un mot de passe. Un email de confirmation vous sera envoyé une seule fois.</p>
+      <h2>Créer votre compte</h2><p class="sub">Ouvert à toutes les entreprises : reliez votre compte TikTok et publiez vos vidéos vous-même. Un email de confirmation vous sera envoyé.</p>
       <div id="msg2" class="msg"></div>
       <div class="field"><label>Email</label><input id="suEmail" type="email" placeholder="vous@exemple.com" autocomplete="email"></div>
       <div class="field"><label>Choisir un mot de passe</label><input id="suPassword" type="password" placeholder="8 caractères minimum" autocomplete="new-password"></div>
-      <button id="signupBtn" class="btn" onclick="doSignup()">Créer mon accès</button>
+      <p class="sub" style="font-size:12px">En créant un compte, vous acceptez les <a href="/terms.html" target="_blank">conditions d’utilisation</a> et la <a href="/politique-de-confidentialite.html" target="_blank">politique de confidentialité</a>.</p>
+      <button id="signupBtn" class="btn" onclick="doSignup()">Créer mon compte</button>
       <button class="btn ghost" onclick="showStep('stepLogin')">← Retour à la connexion</button>
     </div>
     <div id="stepInfo" class="hidden">
@@ -1003,8 +1004,8 @@ async function doSignup(){
   if(!email||!email.includes('@')){showMsg('msg2','Entrez une adresse email valide.','err');return;}
   if(!password||password.length<8){showMsg('msg2','Mot de passe : 8 caractères minimum.','err');return;}
   const btn=document.getElementById('signupBtn');btn.disabled=true;btn.textContent='Création…';
-  if(DEMO){showMsg('msg2','En démo : connectez-vous avec le mot de passe « demo ».','ok');btn.disabled=false;btn.textContent='Créer mon accès';return;}
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirectUrl()}});btn.disabled=false;btn.textContent='Créer mon accès';
+  if(DEMO){showMsg('msg2','En démo : connectez-vous avec le mot de passe « demo ».','ok');btn.disabled=false;btn.textContent='Créer mon compte';return;}
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:redirectUrl()}});btn.disabled=false;btn.textContent='Créer mon compte';
   if(error){showMsg('msg2',/already/i.test(error.message)?'Ce compte existe déjà. Utilisez « Mot de passe oublié » pour définir votre mot de passe.':error.message,'err');return;}
   if(data.session){await loadProfileAndBoot();return;}
   document.getElementById('infoTitle').textContent='Confirmez votre email 📬';document.getElementById('infoText').innerHTML='Un email de confirmation a été envoyé à <b>'+email+'</b>. Cliquez sur le lien, puis revenez vous connecter.';showStep('stepInfo');
@@ -1131,8 +1132,9 @@ async function bootApp(){
     if(state._igReturn)go('social');
   }else{
     const c=await fetchClient(state.profile.client_id);
-    if(!c){document.getElementById('content').innerHTML=`<div class="card empty">Votre compte n'est pas encore rattaché à un espace client.<br>Contactez Wanderful pour l'activer.</div>`;renderNav([]);setClientCard({name:'—',plan:'',initials:'?'});return;}
+    if(!c){selfWelcome();document.getElementById('nav').innerHTML='';setClientCard({name:'Nouveau compte',plan:'',initials:'?'});document.getElementById('topTitle').textContent='Bienvenue 👋';return;}
     await selectClient(c.id);
+    if(state._igReturn&&!isSelf()&&isUnlocked('social'))go('social');
   }
 }
 async function switchClient(id){await selectClient(id);}
@@ -1207,8 +1209,48 @@ function previewBar(){
   return `<div class="preview-bar">👁 Vous voyez l'espace exactement comme <b>${esc(state.client?state.client.name:'ce client')}</b> le voit — cadenas compris.<button onclick="togglePreview()">← Revenir en vue agence</button></div>`;
 }
 function clientUnlocked(){const u=state.client&&state.client.unlocked;return Array.isArray(u)?u:[];}
-function isUnlocked(k){if(k==='agenda')k='calendar';return k==='home'||k==='access'||!LOCKABLE.includes(k)||isAgencyView()||clientUnlocked().includes(k);}
+/* =================== ESPACE TIKTOK EN LIBRE-SERVICE : une entreprise inscrite seule n'a que cette page =================== */
+function isSelf(){return !!(state.client&&state.client.self_serve);}
+function selfWelcome(){
+  document.getElementById('topSub').textContent='Encore une étape.';
+  document.getElementById('content').innerHTML=`<div class="card" style="max-width:560px"><div class="section-title" style="margin:0 0 6px">Ouvrir mon espace TikTok</div><p class="muted">Reliez votre compte TikTok, déposez vos vidéos et publiez-les vous-même.</p><div class="field"><label>Nom de votre entreprise</label><input id="selfName" maxlength="80" placeholder="Ex. Boulangerie du Lac"></div><button class="sbtn ok" id="selfBtn" onclick="selfOpen()">Ouvrir mon espace</button><p class="muted" style="font-size:12px;margin:12px 0 0">Vous êtes client de Wanderful et votre espace n’apparaît pas ? Écrivez à hello@wanderful-marketing.com.</p></div>`;}
+async function selfOpen(){
+  const n=(document.getElementById('selfName').value||'').trim(),b=document.getElementById('selfBtn');
+  if(n.length<2){toast('Indiquez le nom de votre entreprise');return;}
+  b.disabled=true;let id;
+  if(DEMO){id='self_'+Date.now();DEMO_CLIENTS.push({id,name:n,plan:'TikTok',status:'Actif',initials:n.slice(0,2).toUpperCase(),unlocked:[],self_serve:true});DEMO_DATA[id]={content:[],documents:[],social:[],activity:[]};}
+  else{const r=await sb.rpc('tt_open_space',{p_name:n});if(r.error){toast('⚠️ '+r.error.message);b.disabled=false;return;}id=r.data;}
+  state.profile.client_id=id;await selectClient(id);toast('✓ Votre espace est ouvert');
+}
+function selfView(){
+  return `<div class="sec-head"><h3>Mes vidéos TikTok</h3><p>Reliez votre compte, déposez une vidéo, choisissez vos réglages et publiez.</p></div><div class="igg">${ttCard()}</div>
+  ${state.tt?`<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Nouvelle vidéo</div><div class="field"><label>Titre (visible par vous seul)</label><input id="svTitle" maxlength="120" placeholder="Ex. Visite de l’atelier"></div><div class="field"><label>Vidéo MP4 ou MOV, 50 Mo maximum</label><input type="file" id="svFile" accept="video/mp4,video/quicktime"></div><div id="svProg" class="muted" style="font-size:12.5px"></div><button class="sbtn ok" id="svBtn" onclick="selfAdd()">Ajouter la vidéo</button></div>${ttQueue()}`:''}`;}
+async function selfAdd(){
+  const t=document.getElementById('svTitle').value.trim(),f=document.getElementById('svFile').files[0],b=document.getElementById('svBtn'),pr=document.getElementById('svProg');
+  if(!t){toast('Donnez un titre à la vidéo');return;}if(!f||!/\.(mp4|mov)$/i.test(f.name)){toast('Choisissez une vidéo MP4 ou MOV');return;}
+  if(f.size>52428800){toast('Vidéo trop lourde : 50 Mo maximum');return;}
+  b.disabled=true;let id=null;
+  try{
+    if(DEMO){id='v_'+Date.now();state.data.content.push({id,client_id:state.client.id,platform:'tiktok',type:'Reel',title:t,status:'approved',media_url:URL.createObjectURL(f)+'#v.mp4',media_type:'video/mp4',brief:{nets:['tiktok']}});}
+    else{
+      const r=await sb.rpc('tt_self_add',{p_title:t});if(r.error)throw r.error;id=r.data;
+      const path=state.client.id+'/'+id+'.'+f.name.split('.').pop().toLowerCase();
+      await uploadXhr(path,f,n=>{pr.textContent='Dépôt en cours : '+Math.round(n/f.size*100)+' %';});
+      const u=await sb.from('content_items').update({media_url:sb.storage.from('content').getPublicUrl(path).data.publicUrl,media_type:f.type}).eq('id',id);if(u.error)throw u.error;
+      state.data.content=await fetchTable('content_items',state.client.id);
+    }
+    go('tiktok');ttOpen(id);
+  }catch(e){if(id&&!DEMO)await sb.rpc('tt_self_delete',{p_id:id});b.disabled=false;pr.textContent='';toast('⚠️ '+(e.message||e));}
+}
+async function selfDelete(id,btn){
+  if(btn.getAttribute('data-c')!=='1'){btn.setAttribute('data-c','1');btn.textContent='Confirmer la suppression';return;}
+  const it=state.data.content.find(c=>String(c.id)===String(id));
+  if(!DEMO){const m=String(it.media_url||'').split('/content/')[1];if(m)await sb.storage.from('content').remove([decodeURIComponent(m.split('?')[0])]);const r=await sb.rpc('tt_self_delete',{p_id:id});if(r.error){toast('⚠️ '+r.error.message);return;}}
+  state.data.content=state.data.content.filter(c=>String(c.id)!==String(id));closeContentModal();go('tiktok');toast('Vidéo supprimée');
+}
+function isUnlocked(k){if(k==='tiktok')return isSelf();if(k==='agenda')k='calendar';return k==='home'||k==='access'||!LOCKABLE.includes(k)||isAgencyView()||clientUnlocked().includes(k);}
 function renderNav(content){
+  if(isSelf()){document.getElementById('nav').innerHTML=`<button class="nav-item active" onclick="go('tiktok')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${ICO.cal}</svg>Mes vidéos TikTok</button>`;document.getElementById('topSub').textContent='Vos vidéos TikTok, publiées par vous.';return;}
   const pend=(content||[]).filter(c=>c.status==='pending').length+(content||[]).filter(c=>c.status==='changes_requested').length;
   let items=NAV.slice();
   if(isAgencyView()) items=[{g:'Agence'},{k:'newclient',t:'Nouveau client',i:'plus'},{k:'access',t:'Accès & cadenas',i:'key'},{k:'logins',t:'Connexions',i:'login'},{k:'cockpit',t:'État général',i:'gauge'}].concat(items);
@@ -1223,7 +1265,7 @@ function renderNav(content){
 function lockedView(){return `<div class="locked-view"><div class="lk-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">${ICO.lock}</svg></div><h3>Section verrouillée 🔒</h3><p>Cette partie de votre espace sera débloquée par votre agence <b>Wanderful</b> au fur et à mesure de votre accompagnement. Vous serez prévenu·e dès qu'elle sera disponible.</p></div>`;}
 function toggleNav(){document.body.classList.toggle('nav-open');}
 function closeNav(){document.body.classList.remove('nav-open');}
-function go(k,noPush){const _prev=state.section;state.section=k;if(!noPush&&k!==_prev){try{history.pushState({wfSec:k},'');}catch(e){}}renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?ideaForm():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
+function go(k,noPush){if(isSelf())k='tiktok';const _prev=state.section;state.section=k;if(!noPush&&k!==_prev){try{history.pushState({wfSec:k},'');}catch(e){}}renderNav(state.data?state.data.content:[]);document.getElementById('content').innerHTML=previewBar()+(SOC_KEYS.includes(k)?socTabs(k)+(k==='ideas'?ideaForm():''):'')+agencyToolbar(k)+(isUnlocked(k)?(VIEWS[k]||VIEWS.home)():lockedView());window.scrollTo(0,0);closeNav();}
 window.addEventListener('popstate',function(e){if(!state.data)return;var k=(e.state&&e.state.wfSec)||'home';if(k!==state.section)go(k,true);});
 const PICO={instagram:['ig-bg','◉'],facebook:['fb-bg','f'],tiktok:['tt-bg','♪'],youtube:['yt-bg','▶'],linkedin:['li-bg','in'],google:['gg-bg','G']};
 function pico(p){const x=PICO[p]||['tt-bg','•'];return `<div class="pico ${x[0]}">${x[1]}</div>`;}
@@ -1907,7 +1949,7 @@ function ttPlan(it){
   if(it.tt_state==='processing')return {k:'proc',t:'TikTok traite la vidéo',c:'t-amber'};
   if(it.status!=='approved'&&it.status!=='published')return {k:'wait',t:({idea:'Idée',produced:'Produit — à envoyer en validation',pending:'En attente de validation client',changes_requested:'Modification demandée'}[it.status]||'Non validé'),c:'t-grey',d:pb.length?'À prévoir : '+pb.join(' · '):''};
   if(pb.length)return {k:'bad',t:'À corriger avant publication',c:'t-red',d:pb.join(' · ')};
-  if(!at)return {k:'nodate',t:'Pas de date : ne partira pas',c:'t-amber',d:'Choisis une date et une heure de publication.'};
+  if(!at)return isSelf()?{k:'nodate',t:'Prête à publier',c:'t-green'}:{k:'nodate',t:'Pas de date : ne partira pas',c:'t-amber',d:'Choisis une date et une heure de publication.'};
   if(!tt)return {k:'noc',t:'TikTok non connecté',c:'t-grey'};
   if(!tt.publish_enabled)return {k:'off',t:'Publication auto désactivée',c:'t-grey'};
   if(tt.enabled_at&&at.getTime()<new Date(tt.enabled_at).getTime())return {k:'old',t:'Date antérieure à l’activation : pas de publication automatique',c:'t-amber'};
@@ -1979,8 +2021,8 @@ function ttSettingsHtml(it,editable){
 /* Fenêtre « Publier sur TikTok » : aperçu, texte, réglages et accord, pour l'agence comme pour le client */
 function ttOpen(id){const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;
   document.getElementById('modalRoot').innerHTML=`<div class="modal-ov" onclick="if(event.target===this)closeContentModal()"><div class="modal"><button class="modal-x" onclick="closeContentModal()">✕</button>
-    <div class="modal-head"><b style="font-size:18px">Publier sur TikTok</b><small style="display:block">${esc(it.title||'')}</small></div>
-    <div class="modal-grid"><div class="modal-col"><div class="bd-lbl" style="margin-bottom:8px">Aperçu</div>${renderMedia(it)||'<div class="prod-empty">Aucune vidéo.</div>'}</div>
+    <div class="modal-head"><b style="font-size:18px">Publier sur TikTok</b><span class="muted" style="display:block;font-size:13px">${esc(it.title||'')}</span></div>
+    <div class="modal-grid"><div class="modal-col"><div class="bd-lbl" style="margin-bottom:8px">Aperçu</div>${renderMedia(it)||'<div class="prod-empty">Aucune vidéo.</div>'}${isSelf()?`<div class="field" style="margin-top:14px"><label>Programmer (facultatif, heure de Zurich)</label><div style="display:flex;gap:8px"><input type="date" id="pd_date" value="${it.scheduled_at?String(it.scheduled_at).slice(0,10):''}" onchange="saveSchedule('${esc(it.id)}');state._ttDirty=true"><input type="time" id="pd_time" value="${esc((it.brief||{}).time||'')}" onchange="saveSchedule('${esc(it.id)}');state._ttDirty=true"></div></div><button class="wk-undo" onclick="selfDelete('${esc(it.id)}',this)">Supprimer cette vidéo</button>`:''}</div>
     <div class="modal-col"><div class="field"><label>Texte TikTok</label><textarea id="ttCap" maxlength="2200" style="min-height:90px" onchange="ttCaption('${esc(it.id)}',this.value)">${esc(capFor(it,'tiktok'))}</textarea></div><div data-tt-for="${esc(it.id)}" data-ed="1">${ttSettingsHtml(it,true)}</div></div></div></div></div>`;
   ttRefreshCreator().then(()=>ttRedraw(id));}
 async function ttCaption(id,v){const it=state.data.content.find(c=>String(c.id)===String(id));if(!it)return;const b=Object.assign({},it.brief||{},{caption_tt:v});
@@ -2015,7 +2057,7 @@ function ttCard(){
     ${!tt.audited?`<div class="pil-warn" style="background:#fff7e6">ℹ️ ${TT_NOTE}</div>`:''}
     <div class="ig-set"><div class="ig-sw"><span>Publication automatique</span><div class="p90seg"><button class="${tt.publish_enabled?'':'on'}" onclick="ttSettings(false,null)">Désactivée</button><button class="${tt.publish_enabled?'on':''}" onclick="ttSettings(true,null)">Activée</button></div></div>
     <div class="ig-sw"><span>Heure par défaut (Zurich)</span><input type="time" value="${esc(tt.default_time||'18:00')}" onchange="ttSettings(null,this.value)"></div></div>
-    <small class="muted">Seules les vidéos <b>validées</b>, cochées « TikTok » et dont la visibilité est choisie partent, à leur date. ${tt.publish_enabled&&tt.enabled_at?'Activée le '+dtfr(tt.enabled_at)+' : les contenus datés d’avant ne sont jamais publiés d’office.':''}</small>
+    <small class="muted">${isSelf()?'Si vous l’activez, les vidéos qui ont une date et des réglages complets partent seules, à leur date. Sinon, rien ne part sans votre clic. ':'Seules les vidéos <b>validées</b>, cochées « TikTok » et dont la visibilité est choisie partent, à leur date. '}${tt.publish_enabled&&tt.enabled_at?'Activée le '+dtfr(tt.enabled_at)+' : les contenus datés d’avant ne sont jamais publiés d’office.':''}</small>
     <div style="margin-top:10px"><button class="wk-undo" onclick="ttDisconnect(this)">Déconnecter TikTok</button></div></div>`;
 }
 function ttQueue(){
@@ -2026,8 +2068,8 @@ function ttQueue(){
   const up=open.filter(x=>x.tt_state||!x.scheduled_at||(ttAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0)||(a.scheduled_at?0:(a.status==='approved'?0:1)-(b.status==='approved'?0:1)||String(a.title||'').localeCompare(String(b.title||''))));
   const recent=items.filter(x=>x.tt_state==='published').sort((a,b)=>new Date(b.tt_published_at)-new Date(a.tt_published_at)).slice(0,6);
   const row=it=>{const s=ttPlan(it),at=ttAt(it);
-    const btn=s.k==='nodate'||s.k==='bad'?`<button class="sbtn ghost" onclick="${s.k==='nodate'?'openContentModal':'ttOpen'}('${esc(it.id)}')">${s.k==='nodate'?'Choisir une date':(ag?'Corriger':'Choisir les réglages')}</button>`:((it.status==='approved'||it.status==='published')&&state.tt&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ok" onclick="ttOpen('${esc(it.id)}')">${s.k==='err'?'Réessayer':'Publier'}</button>`:'');
-    return `<div class="igq-row"><div class="igq-when">${at?igDt(at):'<span style="color:#b45309">Sans date</span>'}</div><div class="igq-main" onclick="openContentModal('${esc(it.id)}')"><b>${esc(it.title||'')}</b><small>${TT_PRIV[ttSet(it).privacy]||'Visibilité à choisir'}</small>${s.d?`<small class="igq-err">${esc(s.d)}</small>`:''}</div><div class="igq-st"><span class="tag ${s.c}">${s.t}</span>${it.tt_permalink?`<a href="${esc(it.tt_permalink)}" target="_blank" rel="noopener">Voir ↗</a>`:''}${btn}</div></div>`;};
+    const btn=s.k==='nodate'||s.k==='bad'?`<button class="sbtn ghost" onclick="${s.k==='nodate'&&!isSelf()?'openContentModal':'ttOpen'}('${esc(it.id)}')">${s.k==='nodate'?(isSelf()?'Publier':'Choisir une date'):(ag?'Corriger':'Choisir les réglages')}</button>`:((it.status==='approved'||it.status==='published')&&state.tt&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ok" onclick="ttOpen('${esc(it.id)}')">${s.k==='err'?'Réessayer':'Publier'}</button>`:'');
+    return `<div class="igq-row"><div class="igq-when">${at?igDt(at):'<span style="color:#b45309">Sans date</span>'}</div><div class="igq-main" onclick="${isSelf()?'ttOpen':'openContentModal'}('${esc(it.id)}')"><b>${esc(it.title||'')}</b><small>${TT_PRIV[ttSet(it).privacy]||'Visibilité à choisir'}</small>${s.d?`<small class="igq-err">${esc(s.d)}</small>`:''}</div><div class="igq-st"><span class="tag ${s.c}">${s.t}</span>${it.tt_permalink?`<a href="${esc(it.tt_permalink)}" target="_blank" rel="noopener">Voir ↗</a>`:''}${btn}</div></div>`;};
   return `<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Prochaines publications TikTok</div>${up.length?up.map(row).join(''):'<p class="muted">Aucune vidéo TikTok à venir.</p>'}
     ${recent.length?`<div class="section-title" style="margin:16px 0 8px">Dernières publications TikTok</div>${recent.map(row).join('')}`:''}</div>`;
 }
@@ -2379,6 +2421,7 @@ async function feedSwap(a,b){
   toast(DEMO?'Dates échangées (aperçu : non sauvegardé)':'✓ Dates échangées');go('feed');
 }
 const VIEWS={
+  tiktok(){return selfView();},
   cockpit(){
     const c=state.client||{};
     const s=(c.strategy&&typeof c.strategy==='object')?c.strategy:{};
@@ -3548,7 +3591,7 @@ async function saveSchedule(id){
   const sub=document.querySelector('.modal-head small');if(sub)sub.textContent='Semaine '+(it.week||'—')+' · '+fmtDate(it.scheduled_at)+' · '+(it.pillar||'');
   toast(DEMO?'Aperçu : non sauvegardé':'✓ Date et heure enregistrées');
 }
-function closeContentModal(){const e=document.getElementById('modalRoot');if(e)e.innerHTML='';if(state._ttDirty){state._ttDirty=false;if(state.section==='social'){const y=window.scrollY;go('social');setTimeout(()=>window.scrollTo(0,y),0);}}}
+function closeContentModal(){const e=document.getElementById('modalRoot');if(e)e.innerHTML='';if(state._ttDirty){state._ttDirty=false;if(state.section==='social'||state.section==='tiktok'){const y=window.scrollY;go(state.section);setTimeout(()=>window.scrollTo(0,y),0);}}}
 /* ============ EDITEUR DE POST (vue agence) ============ */
 var POST_STATUSES=[['idea','Idee'],['produced','Produit'],['pending','A valider'],['approved','Valide'],['changes_requested','Modif demandee'],['published','Publie']];
 function peOpt(v,cur,l){return '<option value="'+v+'"'+(v===cur?' selected':'')+'>'+l+'</option>';}
@@ -3925,6 +3968,7 @@ function wfStopIdleWatch(){
 }
 
 /* =================== SESSION RESTORE =================== */
+if(/[?&]inscription\b/.test(location.search))showStep('stepSignup');
 (async function(){
   if(!DEMO&&sb){
     let recovery=location.hash.includes('type=recovery')||location.hash.includes('type=invite');

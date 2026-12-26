@@ -133,6 +133,8 @@ function settingsOf(it: any) { return (it.brief && it.brief.tt) || {}; }
 function problems(it: any, conn: any) {
   const m = mediaOf(it), p: string[] = [], s = settingsOf(it);
   if (m.length !== 1 || !isVid(m[0], it.media_type)) p.push('TikTok : une seule vidéo par publication (les photos ne sont pas encore prises en charge)');
+  // Uniquement des fichiers déposés dans l'espace client (jamais une adresse extérieure)
+  if (m.length && !m[0].startsWith(SB_URL + '/storage/v1/object/public/content/')) p.push('Vidéo à déposer dans l’espace client');
   if (captionOf(it).length > 2200) p.push('Texte TikTok de plus de 2 200 caractères');
   if (!s.privacy) p.push('Visibilité TikTok à choisir');
   else if (!conn.audited && s.mode !== 'draft' && s.privacy !== 'SELF_ONLY') p.push('Tant que TikTok n’a pas validé l’app, seule la visibilité « Moi uniquement » est possible');
@@ -298,11 +300,16 @@ Deno.serve(async (req) => {
   if (body.cron) return json({ ok: true, out: await cronRun() });
   const me = await whoAmI(req);
   if (!me) return json({ error: 'Non authentifié' }, 401);
-  // L'agence, ou le client pour son propre projet uniquement
-  const mine = (cid: string) => me.agency || (!!me.client_id && me.client_id === cid);
+  // Le client pour son propre projet ; l'agence pour ses clients, jamais pour un espace ouvert en libre-service
+  const mine = async (cid: string) => {
+    if (me.client_id && me.client_id === cid) return true;
+    if (!me.agency) return false;
+    const { data: c } = await admin.from('clients').select('self_serve').eq('id', cid).maybeSingle();
+    return !!c && !c.self_serve;
+  };
   if (body.action === 'creator') {
     const cid = body.client_id;
-    if (!cid || (!me.agency && me.client_id !== cid)) return json({ error: 'Accès refusé' }, 403);
+    if (!cid || !await mine(cid)) return json({ error: 'Accès refusé' }, 403);
     const { data: conn } = await admin.from('tt_connections').select('*').eq('client_id', cid).maybeSingle();
     if (!conn) return json({ error: 'TikTok non connecté pour ce projet' }, 400);
     await maintain(conn);
@@ -312,7 +319,7 @@ Deno.serve(async (req) => {
   if (body.action === 'start') {
     if (!CLIENT_KEY || !CLIENT_SECRET) return json({ error: 'Les secrets TT_CLIENT_KEY et TT_CLIENT_SECRET ne sont pas encore enregistrés dans Supabase' }, 400);
     if (!body.client_id) return json({ error: 'client_id manquant' }, 400);
-    if (!mine(body.client_id)) return json({ error: 'Accès refusé' }, 403);
+    if (!await mine(body.client_id)) return json({ error: 'Accès refusé' }, 403);
     const state = await signState({ c: body.client_id, u: me.id, e: Date.now() + 7 * 864e5 });
     const u = new URL('https://www.tiktok.com/v2/auth/authorize/');
     u.search = new URLSearchParams({ client_key: CLIENT_KEY, response_type: 'code', scope: SCOPES, redirect_uri: REDIRECT, state, disable_auto_auth: '1' }).toString();
@@ -320,7 +327,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === 'publish_now') {
     const { data: it } = await admin.from('content_items').select('*').eq('id', body.id).single();
-    if (!it || !mine(it.client_id)) return json({ error: 'Contenu introuvable' }, 404);
+    if (!it || !await mine(it.client_id)) return json({ error: 'Contenu introuvable' }, 404);
     if (it.status !== 'approved' && it.status !== 'published') return json({ error: 'Seuls les contenus validés peuvent être publiés' }, 400);
     if (it.tt_state === 'published') return json({ error: 'Déjà publié sur TikTok' }, 400);
     if (it.tt_state === 'processing' && !it.tt_publish_id) return json({ error: 'Publication déjà en cours' }, 400);

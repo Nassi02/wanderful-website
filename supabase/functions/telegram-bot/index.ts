@@ -131,11 +131,12 @@ async function tick() {
   const now = new Date();
   const z = zParts(now);
   const defs = await loadDefaults();
-  const { data: clients } = await sb.from("clients").select("id, name");
+  const { data: clients } = await sb.from("clients").select("id, name").eq("self_serve", false);
   const cname = (id: string) => (clients || []).find((c) => c.id === id)?.name?.replace(/\s*Sàrl$/, "") || "Client";
   const from = new Date(now.getTime() - 3 * 864e5).toISOString();
   const to = new Date(now.getTime() + 3 * 864e5).toISOString();
-  const { data: items } = await sb.from("content_items").select("*").gte("scheduled_at", from).lte("scheduled_at", to);
+  const { data: found } = await sb.from("content_items").select("*").gte("scheduled_at", from).lte("scheduled_at", to);
+  const items = (found || []).filter((i) => (clients || []).some((c) => c.id === i.client_id)); // espaces TikTok en libre-service exclus
   const { data: evs } = await sb.from("tg_events").select("*");
   const ev = (id: string, n: string, k: string) => (evs || []).find((e) => e.item_id === id && e.net === n && e.kind === k);
   const done: string[] = [];
@@ -241,7 +242,7 @@ async function saveInspiration(m: any) {
   }).select("id").single();
   if (error || !row) { await tg("sendMessage", { chat_id: m.chat.id, text: "⚠️ Je n'ai pas pu enregistrer cette idée : " + (error?.message || "erreur") }); return; }
   await setCfg("last_idea", row.id);
-  const { data: clients } = await sb.from("clients").select("id, name").order("name");
+  const { data: clients } = await sb.from("clients").select("id, name").eq("self_serve", false).order("name");
   const others = (clients || []).filter((c) => c.id !== WANDERFUL_ID && c.id !== "11111111-1111-1111-1111-111111111111" && !/test/i.test(c.name));
   await tg("sendMessage", {
     chat_id: m.chat.id, parse_mode: "HTML", reply_to_message_id: m.message_id,
@@ -294,9 +295,10 @@ Deno.serve(async (req) => {
 async function forceDigest() {
   const chat = await cfg("chat_id"); if (!chat) return;
   const now = new Date(); const z = zParts(now); const defs = await loadDefaults();
-  const { data: clients } = await sb.from("clients").select("id, name");
+  const { data: clients } = await sb.from("clients").select("id, name").eq("self_serve", false);
   const cname = (id: string) => (clients || []).find((c) => c.id === id)?.name?.replace(/\s*Sàrl$/, "") || "Client";
-  const { data: items } = await sb.from("content_items").select("*").gte("scheduled_at", new Date(now.getTime() - 864e5).toISOString()).lte("scheduled_at", new Date(now.getTime() + 864e5).toISOString());
+  const { data: found } = await sb.from("content_items").select("*").gte("scheduled_at", new Date(now.getTime() - 864e5).toISOString()).lte("scheduled_at", new Date(now.getTime() + 864e5).toISOString());
+  const items = (found || []).filter((i) => (clients || []).some((c) => c.id === i.client_id)); // espaces TikTok en libre-service exclus
   const rows: { at: Date; t: string }[] = [];
   for (const it of items || []) {
     if (!it.scheduled_at || isPublished(it)) continue;
