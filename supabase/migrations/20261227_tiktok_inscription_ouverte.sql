@@ -53,7 +53,10 @@ declare cid uuid := my_client_id(); i uuid;
 begin
   if cid is null or not is_self_client(cid) then raise exception 'Accès refusé'; end if;
   if char_length(btrim(coalesce(p_title, ''))) not between 1 and 120 then raise exception 'Titre : entre 1 et 120 caractères'; end if;
-  if (select count(*) from content_items where client_id = cid) >= 30 then raise exception '30 vidéos au maximum : supprimez-en une pour continuer'; end if;
+  if (select count(*) from content_items where client_id = cid and tt_state is distinct from 'published') >= 3 then raise exception '3 vidéos en attente au maximum : publiez-en ou supprimez-en une pour continuer'; end if;
+  -- Hébergement gratuit : au plus 150 Mo pour l'ensemble des espaces en libre-service
+  if (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o join clients c on c.id::text = split_part(o.name, '/', 1) where o.bucket_id = 'content' and c.self_serve) > 150 * 1048576 then
+    raise exception 'L''espace est plein pour le moment : réessayez dans quelques heures'; end if;
   insert into content_items (client_id, platform, type, title, status, brief)
   values (cid, 'tiktok', 'Reel', btrim(p_title), 'approved', '{"nets":["tiktok"]}'::jsonb) returning id into i;
   return i;

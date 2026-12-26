@@ -229,6 +229,10 @@ async function check(it: any, conn: any) {
       tt_published_at: new Date().toISOString(),
     };
     if (allDone(it, upd)) upd.status = 'published';
+    // Espace en libre-service : le fichier est effacé dès que TikTok l'a reçu
+    const { data: own } = await admin.from('clients').select('self_serve').eq('id', it.client_id).maybeSingle();
+    const file = own?.self_serve ? decodeURIComponent((mediaOf(it)[0] || '').split('/public/content/')[1]?.split('?')[0] || '') : '';
+    if (file.startsWith(it.client_id + '/')) { const { error } = await admin.storage.from('content').remove([file]); if (!error) upd.media_url = null; }
     await admin.from('content_items').update(upd).eq('id', it.id);
     return 'done';
   }
