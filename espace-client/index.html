@@ -574,6 +574,8 @@
   .fd-tile{position:relative;background:var(--bg)}.fd-tile[draggable=true]{cursor:grab}.fd-tile.sel{outline:3px solid var(--amber);outline-offset:-3px}
   .fd-media{aspect-ratio:3/4;overflow:hidden;position:relative;cursor:pointer;background:#efeafe}
   .fd-media img,.fd-media video{width:100%;height:100%;object-fit:cover;display:block}
+  .vth{position:relative;display:block;overflow:hidden;background:#463b66}.vth img{display:block;width:100%;height:100%;object-fit:cover}.vth i{position:absolute;inset:0;margin:auto;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font:normal 11px/26px sans-serif;text-align:center;pointer-events:none}
+  .fd-media .vth{width:100%;height:100%}.fd-media .vth i{display:none}.vth.kb-img{height:140px}.mcal-i .vth{width:36px;height:45px;border-radius:5px;flex-shrink:0;pointer-events:none}.mcal-i .vth i{width:18px;height:18px;font-size:8px;line-height:18px}
   .fd-ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:8px;gap:4px;background:linear-gradient(135deg,#ecebfb,#d9d4f7);color:var(--accent-ink)}
   .fd-ph b{font-size:12px}.fd-ph span{font-size:11px;line-height:1.3;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.fd-ph small{font-size:10px;color:var(--muted)}
   .fd-ic{position:absolute;top:6px;right:7px;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -1925,7 +1927,7 @@ function ttDurTxt(x){x=Math.round(x);return x<60?x+' s':Math.floor(x/60)+' min'+
 function ttRedraw(id){document.querySelectorAll('[data-tt-for]').forEach(el=>{const k=el.getAttribute('data-tt-for');if(id!=null&&k!==String(id))return;const c=((state.data&&state.data.content)||[]).find(x=>String(x.id)===k);if(c)el.innerHTML=ttSettingsHtml(c,el.getAttribute('data-ed')==='1');});}
 /* Durée de la vidéo lue dans le navigateur, comparée au maximum autorisé par le compte TikTok */
 function ttProbe(it){const u=mediaList(it)[0];state._ttDur=state._ttDur||{};if(!u||!igIsVid(u)||u in state._ttDur)return;state._ttDur[u]=0;
-  const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>{if(isFinite(v.duration)){state._ttDur[u]=v.duration;ttRedraw(it.id);}v.removeAttribute('src');};v.src=u;}
+  const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>{if(isFinite(v.duration)){state._ttDur[u]=v.duration;ttRedraw(it.id);}v.removeAttribute('src');v.load();};v.src=u;}
 function ttSet(it){return ((it&&it.brief)||{}).tt||{};}
 function ttAt(it){if(!it.scheduled_at)return null;const tt=state.tt||{};
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich'}).format(new Date(it.scheduled_at));
@@ -2367,6 +2369,31 @@ function liTheme(){
   return `<div class="wk-row"><span class="wk-l">Ce qui a changé</span><span>7 derniers jours : ${pub.length} publication(s) LinkedIn. 7 prochains jours : ${next.length} prévue(s).</span></div>
   <div class="wk-row"><span class="wk-l">À faire</span><div class="wk-todo">${todo.length?todo.map(t=>`<div class="wk-t"><div class="wk-tt"><b>${esc(t[0])}</b><small>${esc(t[1])}</small></div><button class="sbtn ghost" onclick="go('${t[2]}')">Ouvrir →</button></div>`).join(''):'<span class="muted">Rien à signaler.</span>'}</div></div>`;
 }
+/* =================== MINIATURES DES VIDÉOS (économie de téléchargement) ===================
+   Chaque vidéo « x.mp4 » du stockage a une petite image « x.mp4.thumb.jpg ». Les listes n'affichent que l'image ;
+   la vidéo n'est téléchargée que si on la lit. Image absente : l'agence la crée une seule fois, puis elle est gardée. */
+function thumbUrl(u){const m=String(u||'').split('#')[0].match(/^(https?:\/\/[^?]+\/storage\/v1\/object\/public\/content\/[^?]+)(\?.*)?$/);return m?m[1]+'.thumb.jpg'+(m[2]||''):'';}
+function vidThumb(u,cls){const t=thumbUrl(u);
+  if(!t)return `<video ${cls?`class="${cls}" `:''}src="${esc(String(u).split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`;
+  return `<span class="vth ${cls||''}"><img src="${esc((THUMB.ok||{})[t]||t)}" alt="" loading="lazy" data-v="${esc(String(u).split('#')[0])}" onerror="thumbMissing(this)"><i>▶</i></span>`;}
+function vidLazy(u){const t=thumbUrl(u);return t?`preload="none" poster="${esc((THUMB.ok||{})[t]||t)}"`:'preload="metadata"';}
+const THUMB={q:[],seen:{},ok:{},busy:false};
+function thumbMissing(img){const u=img.getAttribute('data-v');img.onerror=null;img.style.visibility='hidden';
+  if(DEMO||!isAgencyView()||isSelf()||THUMB.seen[u])return;THUMB.seen[u]=1;THUMB.q.push(u);thumbRun();}
+async function thumbRun(){if(THUMB.busy)return;THUMB.busy=true;
+  while(THUMB.q.length){const u=THUMB.q.shift(),t=thumbUrl(u);
+    try{const b=await thumbGrab(u);await thumbSend(decodeURIComponent(t.split('?')[0].split('/object/public/content/')[1]),b);THUMB.ok[t]=URL.createObjectURL(b);
+      document.querySelectorAll('.vth img').forEach(i=>{if(i.getAttribute('data-v')===u){i.src=THUMB.ok[t];i.style.visibility='';}});}catch(e){}}
+  THUMB.busy=false;}
+function thumbGrab(src){return new Promise((res,rej)=>{const v=document.createElement('video');let fin=false;
+  const end=(e,b)=>{if(fin)return;fin=true;clearTimeout(to);v.removeAttribute('src');v.load();e?rej(e):res(b);};
+  const to=setTimeout(()=>end(new Error('délai')),20000);
+  v.crossOrigin='anonymous';v.muted=true;v.playsInline=true;v.preload='metadata';v.onerror=()=>end(new Error('vidéo illisible'));
+  v.onloadedmetadata=()=>{v.currentTime=Math.min(0.5,(v.duration||1)/2);};
+  v.onseeked=()=>{try{const k=Math.min(1,480/(v.videoWidth||480)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>b?end(null,b):end(new Error('image')),'image/jpeg',.78);}catch(e){end(e);}};
+  v.src=src;});}
+async function thumbSend(path,b){const {error}=await sb.storage.from('content').upload(path,b,{upsert:true,contentType:'image/jpeg',cacheControl:'86400'});if(error)throw error;}
+async function thumbFromFile(path,file){const o=URL.createObjectURL(file);try{await thumbSend(path+'.thumb.jpg',await thumbGrab(o));}catch(e){}URL.revokeObjectURL(o);}
 /* =================== APERÇU DU FEED INSTAGRAM =================== */
 function isVideo(url,it){return /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url||'')||/video/i.test((it&&it.media_type)||'');}
 function feedItems(){
@@ -2378,7 +2405,7 @@ function feedItems(){
 function feedTile(it){
   const m=mediaList(it),first=m[0],ag=isAgencyView(),pub=it.status==='published';
   const sel=state.feedSel===it.id;
-  const media=first?(isVideo(first,it)?`<video src="${esc(first)}#t=0.5" muted playsinline preload="metadata"></video>`:`<img src="${esc(first)}" alt="" loading="lazy">`)
+  const media=first?(isVideo(first,it)?vidThumb(first):`<img src="${esc(first)}" alt="" loading="lazy">`)
     :`<div class="fd-ph"><b>${esc(it.type||'Post')}</b><span>${esc(it.title||'')}</span><small>Visuel à produire</small></div>`;
   const icon=m.length>1?'<span class="fd-ic" title="Carrousel">❐</span>':(/reel/i.test(it.type||'')||(first&&isVideo(first,it))?'<span class="fd-ic" title="Reel">▶</span>':'');
   return `<div class="fd-tile ${sel?'sel':''} ${pub?'pub':''}" data-id="${esc(it.id)}" ${ag&&!pub?'draggable="true" ondragstart="feedDrag(event)" ondragover="event.preventDefault()" ondrop="feedDrop(event)"':''}>
@@ -2999,7 +3026,7 @@ function monthCal(items){
   const nd=items.filter(i=>!itDay(i));
   let h=`<div class="mcal-nav"><button onclick="calShift(-1)">‹</button><b>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button onclick="calShift(1)">›</button><button style="width:auto;padding:0 12px;font-size:12px;font-weight:700" onclick="state.calMonth=null;go('calendar')">Aujourd'hui</button></div>${CAL_LEGEND}<div class="mcal">`+['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div class="mcal-h">${x}</div>`).join('');
   const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(),cells=Math.ceil((((first.getDay()+6)%7)+dim)/7)*7;for(let i=0;i<cells;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),L=by[k]||[];
-    h+=`<div class="mcal-d${d.getMonth()!==m.getMonth()?' out':''}${k===today?' today':''}${L.length||gh[k]?'':' empty'}" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="dropOn(event,'${k}')"><div class="mcal-n">${d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')} ${d.getDate()}</div>${(gh[k]||[]).map(ghostCard).join('')}${k>=today&&!state.calAll?slotsFor(k).filter(x=>slotFree(x,L)).map(x=>slotCard(k,x)).join(''):''}${L.map(it=>{const ml=mediaList(it),u=ml[0],ch=chansOf(it),ic=(CHAN[ch[0]]||['•'])[0];const th=u&&!isVideo(u,it)&&!/\.pdf(\?|$)/i.test(u)?`<img src="${esc(u)}" loading="lazy" alt="">`:(u&&isVideo(u,it)?`<video src="${esc(u.split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="ph">${u&&/\.pdf/i.test(u)?'📄':ic}</div>`);const na=nextAct(it),tm=String((it.brief||{}).time||'');return `<div class="mcal-i s-${esc(it.status)} ${colOf(it)}" draggable="${it.status==='published'?'false':'true'}" ondragstart="dragIt(event,'${it.id}')" title="${esc(it.title)} — ${esc(na[1])}" onclick="calOpen('${it.id}','${it.client_id}')"><div class="thw">${th}<i class="nb" style="background:${netShort(it)[1]}">${netShort(it)[0]}</i></div><div class="mi-txt"><span>${state.calAll&&isAgencyView()?'<i class="ctag">'+esc(cliTag(it.client_id))+'</i>':''}${/^\d{2}:\d{2}$/.test(tm)?'<b>'+esc(tm.replace(':','h'))+'</b> ':''}${it.status==='published'?'✓ ':''}${esc(it.title)}</span><em class="na">${esc(na[1])}</em>${isAgencyView()&&it.status!=='published'&&it.status!=='idea'&&k<=today?`<button class="mk-pub" onclick="event.stopPropagation();markPub('${it.id}')">✓ ${na[0]==='late'?"C'est publié":'Publié'}</button>`:''}</div></div>`;}).join('')}</div>`;}
+    h+=`<div class="mcal-d${d.getMonth()!==m.getMonth()?' out':''}${k===today?' today':''}${L.length||gh[k]?'':' empty'}" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="dropOn(event,'${k}')"><div class="mcal-n">${d.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.','')} ${d.getDate()}</div>${(gh[k]||[]).map(ghostCard).join('')}${k>=today&&!state.calAll?slotsFor(k).filter(x=>slotFree(x,L)).map(x=>slotCard(k,x)).join(''):''}${L.map(it=>{const ml=mediaList(it),u=ml[0],ch=chansOf(it),ic=(CHAN[ch[0]]||['•'])[0];const th=u&&!isVideo(u,it)&&!/\.pdf(\?|$)/i.test(u)?`<img src="${esc(u)}" loading="lazy" alt="">`:(u&&isVideo(u,it)?vidThumb(u):`<div class="ph">${u&&/\.pdf/i.test(u)?'📄':ic}</div>`);const na=nextAct(it),tm=String((it.brief||{}).time||'');return `<div class="mcal-i s-${esc(it.status)} ${colOf(it)}" draggable="${it.status==='published'?'false':'true'}" ondragstart="dragIt(event,'${it.id}')" title="${esc(it.title)} — ${esc(na[1])}" onclick="calOpen('${it.id}','${it.client_id}')"><div class="thw">${th}<i class="nb" style="background:${netShort(it)[1]}">${netShort(it)[0]}</i></div><div class="mi-txt"><span>${state.calAll&&isAgencyView()?'<i class="ctag">'+esc(cliTag(it.client_id))+'</i>':''}${/^\d{2}:\d{2}$/.test(tm)?'<b>'+esc(tm.replace(':','h'))+'</b> ':''}${it.status==='published'?'✓ ':''}${esc(it.title)}</span><em class="na">${esc(na[1])}</em>${isAgencyView()&&it.status!=='published'&&it.status!=='idea'&&k<=today?`<button class="mk-pub" onclick="event.stopPropagation();markPub('${it.id}')">✓ ${na[0]==='late'?"C'est publié":'Publié'}</button>`:''}</div></div>`;}).join('')}</div>`;}
   h+=`</div>`;
   
   return h;
@@ -3081,7 +3108,7 @@ async function dlInsp(id){const it=(state.data.content||[]).concat(state._allCon
 function inspBlock(it){const b=it.brief||{},f=b.inspiration_file,l=b.inspiration;
   const vid=f&&/\.(mp4|mov|m4v|webm|3gp)(\?|$)/i.test(f);
   const pick=`<label class="sbtn ghost" style="cursor:pointer;font-size:12px">${f?'🔁 Remplacer la vidéo':'🎞 Ajouter une vidéo / capture'}<input type="file" hidden accept="video/*,image/*" onchange="const f=this.files[0];(document.getElementById('idTitle')?ideaSave('${it.id}'):Promise.resolve()).then(()=>inspUpload('${it.id}',f)).then(()=>openContentModal('${it.id}'))"></label>`;
-  return `<div class="insp-box"><div class="bd-lbl" style="margin-bottom:8px">✨ Inspiration</div>${f?(vid?`<video src="${esc(f)}" controls playsinline preload="metadata"></video>`:`<img src="${esc(f)}" alt="Inspiration">`):''}${l?`<a href="${esc(l)}" target="_blank" rel="noopener" style="display:block;margin-top:6px">Voir le post d'origine ↗</a>`:''}${!f&&!l?'<small class="muted" style="display:block;margin-bottom:6px">Aucune inspiration pour l\'instant.</small>':''}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${f?`<button class="sbtn" style="font-size:12px;background:#6A55D6;color:#fff" onclick="dlInsp('${it.id}')">⬇️ Télécharger</button>`:''}${pick}</div></div>`;}
+  return `<div class="insp-box"><div class="bd-lbl" style="margin-bottom:8px">✨ Inspiration</div>${f?(vid?`<video src="${esc(f)}" controls playsinline ${vidLazy(f)}></video>`:`<img src="${esc(f)}" alt="Inspiration">`):''}${l?`<a href="${esc(l)}" target="_blank" rel="noopener" style="display:block;margin-top:6px">Voir le post d'origine ↗</a>`:''}${!f&&!l?'<small class="muted" style="display:block;margin-bottom:6px">Aucune inspiration pour l\'instant.</small>':''}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${f?`<button class="sbtn" style="font-size:12px;background:#6A55D6;color:#fff" onclick="dlInsp('${it.id}')">⬇️ Télécharger</button>`:''}${pick}</div></div>`;}
 async function saveTitle(id,v){v=(v||'').trim();const it=(state.data.content||[]).find(c=>String(c.id)===String(id));if(!it||!v||v===it.title)return;
   if(!DEMO){const {error}=await sb.from('content_items').update({title:v}).eq('id',id);if(error){toast('Erreur : '+error.message);return;}}
   it.title=v;(state._allContent||[]).forEach(x=>{if(x.id===id)x.title=v;});toast('✓ Titre enregistré');const y=window.scrollY;go(state.section);setTimeout(()=>window.scrollTo(0,y),0);}
@@ -3129,7 +3156,7 @@ function ideasBoard(){
   +KB_COLS.map(([k,t,h])=>{let L=all.filter(i=>kbCol(i)===k);if(k==='idea')L=ideaSort(L);return `<div class="kb-col" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="kbDrop(event,'${k}')"><div class="kb-h"><b>${t}</b> <span class="muted">${L.length}</span></div><small class="muted kb-help">${h}</small>${L.map(kbCard).join('')||'<div class="kb-empty">Rien ici</div>'}</div>`;}).join('')+`</div>`;}
 function kbCard(it){const insp=(it.brief||{}).inspiration,note=(it.brief||{}).idea_note,ml=mediaList(it),d=itDay(it),u=ml[0];
   const pv=u||(it.brief||{}).inspiration_file||'';const vid=pv&&(u?isVideo(u,it):/\.(mp4|mov|webm|m4v)(\?|$)/i.test(pv));
-  const thumb=pv?(vid?`<video class="kb-img" src="${esc(pv.split('#')[0])}#t=0.5" muted playsinline preload="metadata"></video>`:(/\.pdf(\?|$)/i.test(pv)?'<div class="kb-th">📄 PDF déposé</div>':`<img class="kb-img" src="${esc(pv)}" alt="" loading="lazy">`)):'';
+  const thumb=pv?(vid?vidThumb(pv,'kb-img'):(/\.pdf(\?|$)/i.test(pv)?'<div class="kb-th">📄 PDF déposé</div>':`<img class="kb-img" src="${esc(pv)}" alt="" loading="lazy">`)):'';
   return `<div class="kb-card${it.status==='changes_requested'?' req':''}" draggable="true" ondragstart="dragIt(event,'${it.id}')" ondragover="if([...event.dataTransfer.types].includes('Files')){event.preventDefault();event.stopPropagation();this.classList.add('fdrop')}" ondragleave="this.classList.remove('fdrop')" ondrop="kbFileDrop(event,'${it.id}')" onclick="openContentModal('${it.id}')">
   ${it.status==='changes_requested'?'<span class="td-warn">Modif demandée</span>':''}${thumb}<b>${esc(it.title)}</b>${note&&note!==it.title?`<div class="kb-note">${esc(note)}</div>`:''}${inspLinks(it)}
   <div class="kb-foot" onclick="event.stopPropagation()"><span class="muted">${esc(it.type||'')}</span>${it.status==='idea'?'':`<label class="kb-date">📅 <input type="date" value="${d||''}" aria-label="Date" onchange="dropOn(null,this.value||null,'${it.id}')"></label>`}</div>
@@ -3445,7 +3472,7 @@ function renderMedia(it){
   var isVid=String(it.media_type||'').startsWith('video');
   LBX[String(it.id)]={urls:urls,vid:isVid};
   if(urls.length===1){
-    return '<div class="lbx-wrap">'+lbxBtn(String(it.id))+(isVid?'<video preload="metadata" controls playsinline src="'+esc(urls[0])+'#t=0.1" style="width:100%;border-radius:12px;max-height:440px;background:#000"></video>'
+    return '<div class="lbx-wrap">'+lbxBtn(String(it.id))+(isVid?'<video '+vidLazy(urls[0])+' controls playsinline src="'+esc(urls[0])+(thumbUrl(urls[0])?'':'#t=0.1')+'" style="width:100%;border-radius:12px;max-height:440px;background:#000"></video>'
                 :'<img loading="lazy" decoding="async" src="'+esc(urls[0])+'" style="width:100%;border-radius:12px;display:block;cursor:zoom-in" onclick="lbxOpen(\''+esc(String(it.id))+'\',0)">')+'</div>';
   }
   var id=String(it.id);
@@ -3717,7 +3744,7 @@ function uploadXhr(path,file,onProg){
       xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
       xhr.upload.onprogress=function(e){if(e.lengthComputable&&onProg)onProg(e.loaded);};
       xhr.onload=function(){
-        if(xhr.status>=200&&xhr.status<300){res(true);}
+        if(xhr.status>=200&&xhr.status<300){if(/^video\//.test(file.type||'')&&!isSelf())thumbFromFile(path,file);res(true);}
         else if(xhr.status===413||/EntityTooLarge|Payload too large|exceeded the maximum allowed size/i.test(String(xhr.responseText||''))){rej(new Error('Fichier trop lourd — la limite est de 50 Mo par fichier. Compresse ta vidéo (H.264, 1080\u00d71920, ~6 Mbps) puis réessaie.'));}
         else if(xhr.status===401||xhr.status===403){rej(new Error('Session expirée — recharge la page puis réessaie.'));}
         else {rej(new Error('Envoi refusé par le serveur (code '+xhr.status+').'));}
