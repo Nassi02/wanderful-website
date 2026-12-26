@@ -1877,7 +1877,7 @@ function socialView(){
 }
 /* =================== TIKTOK : compte + publication automatique des vidéos =================== */
 const TT_PRIV={PUBLIC_TO_EVERYONE:'Tout le monde',MUTUAL_FOLLOW_FRIENDS:'Amis (abonnements mutuels)',FOLLOWER_OF_CREATOR:'Abonnés',SELF_ONLY:'Moi uniquement (privé)'};
-const TT_NOTE='Tant que TikTok n’a pas validé l’app Wanderful (audit en cours), la publication directe ne fonctionne que si le compte TikTok est en privé, avec la visibilité « Moi uniquement ». L’envoi en brouillon fonctionne sans condition.';
+const TT_NOTE='Publication directe : pour le moment, avec un compte TikTok privé et la visibilité « Moi uniquement ». L’envoi en brouillon fonctionne avec tous les comptes.';
 function ttMax(){return +(((state.tt||{}).creator||{}).max_video_post_duration_sec||0);}
 function ttDurTxt(x){x=Math.round(x);return x<60?x+' s':Math.floor(x/60)+' min'+(x%60?' '+(x%60)+' s':'');}
 function ttRedraw(id){document.querySelectorAll('[data-tt-for]').forEach(el=>{const k=el.getAttribute('data-tt-for');if(id!=null&&k!==String(id))return;const c=((state.data&&state.data.content)||[]).find(x=>String(x.id)===k);if(c)el.innerHTML=ttSettingsHtml(c,el.getAttribute('data-ed')==='1');});}
@@ -1893,9 +1893,9 @@ function ttProblems(it){const m=mediaList(it),p=[],s=ttSet(it),tt=state.tt||{};
   if(m.length!==1||!igIsVid(m[0]))p.push('Une seule vidéo par publication TikTok');
   if(capFor(it,'tiktok').length>2200)p.push('Texte TikTok de plus de 2 200 caractères');
   if(!s.privacy)p.push('Visibilité TikTok à choisir');
-  else if(state.tt&&!tt.audited&&s.mode!=='draft'&&s.privacy!=='SELF_ONLY')p.push('Avant validation de l’app par TikTok : « Moi uniquement » seulement');
+  else if(state.tt&&!tt.audited&&s.mode!=='draft'&&s.privacy!=='SELF_ONLY')p.push('Pour le moment, seule la visibilité « Moi uniquement » est possible en publication directe');
   if(s.brand_content&&s.privacy==='SELF_ONLY')p.push('Un contenu de marque ne peut pas être privé');
-  if(s.brand&&!s.brand_organic&&!s.brand_content)p.push('Contenu commercial : choisir « Votre marque » ou « Contenu de marque »');
+  if(s.brand&&!s.brand_organic&&!s.brand_content)p.push('Vous devez indiquer si votre contenu fait la promotion de vous-même, d’un tiers ou des deux');
   const mx=ttMax(),du=(state._ttDur||{})[m[0]];
   if(mx&&du&&du>mx)p.push('Vidéo trop longue pour ce compte TikTok ('+ttDurTxt(du)+', maximum '+ttDurTxt(mx)+')');
   if(tt.creator_error)p.push('TikTok n’accepte pas de publication sur ce compte pour le moment : réessayer plus tard');
@@ -1964,14 +1964,14 @@ function ttSettingsHtml(it,editable){
   const brand=!!(s.brand||s.brand_organic||s.brand_content);ttProbe(it);
   return `<div class="tt-set">
     <div class="tt-acc">${tt.avatar_url?`<img src="${esc(tt.avatar_url)}" alt="">`:'<span class="pico tt-bg">♪</span>'}<div><b>${who}</b><small>Compte TikTok qui publiera cette vidéo</small></div></div>
-    <div class="tt-row"><span>Qui peut voir la vidéo</span><select ${dis} onchange="ttSave('${id}','privacy',this.value)"><option value="">— choisir —</option>${opts.map(o=>`<option value="${o}" ${s.privacy===o?'selected':''} ${(!tt.audited&&s.mode!=='draft'&&o!=='SELF_ONLY')||(s.brand_content&&o==='SELF_ONLY')?'disabled':''}>${TT_PRIV[o]||o}</option>`).join('')}</select></div>
+    <div class="tt-row"><span>Qui peut voir la vidéo</span><select ${dis} ${s.brand_content?'title="La visibilité d’un contenu de marque ne peut pas être privée"':''} onchange="ttSave('${id}','privacy',this.value)"><option value="">— choisir —</option>${opts.map(o=>`<option value="${o}" ${s.privacy===o?'selected':''} ${(!tt.audited&&s.mode!=='draft'&&o!=='SELF_ONLY')||(s.brand_content&&o==='SELF_ONLY')?'disabled':''}>${TT_PRIV[o]||o}</option>`).join('')}</select></div>
     ${!tt.audited?`<small class="tt-note">${TT_NOTE}</small>`:''}
     <div class="tt-row"><span>Autoriser</span><div class="tt-chks">${chk('comment','Commentaires',cr.comment_disabled)}${chk('duet','Duo',cr.duet_disabled)}${chk('stitch','Collage',cr.stitch_disabled)}</div></div>
     <div class="tt-row"><span>Mode</span><div class="p90seg"><button class="${s.mode!=='draft'?'on':''}" ${dis} onclick="ttSave('${id}','mode','direct')">Publier directement</button><button class="${s.mode==='draft'?'on':''}" ${dis} onclick="ttSave('${id}','mode','draft')">Envoyer en brouillon</button></div></div>
     <div class="tt-row"><span>Contenu commercial</span><label class="tt-chk"><input type="checkbox" ${brand?'checked':''} ${dis} onchange="ttSave('${id}','brand',this.checked)"> Cette vidéo fait la promotion d’une marque, d’un produit ou d’un service</label></div>
     ${brand?`<div class="tt-chks" style="margin:0 0 6px 0">${`<label class="tt-chk"><input type="checkbox" ${s.brand_organic?'checked':''} ${dis} onchange="ttSave('${id}','brand_organic',this.checked)"> Votre marque <small>(« Contenu promotionnel »)</small></label><label class="tt-chk"><input type="checkbox" ${s.brand_content?'checked':''} ${dis} onchange="ttSave('${id}','brand_content',this.checked)"> Contenu de marque — partenariat rémunéré <small>(« Partenariat rémunéré »)</small></label>`}</div>`:''}
     ${brand&&!s.brand_organic&&!s.brand_content?'<small class="tt-note">Choisissez au moins une option : votre propre marque, un partenariat, ou les deux.</small>':''}
-    ${s.brand_organic||s.brand_content?`<small class="muted">Votre vidéo portera la mention « ${s.brand_content?'Partenariat rémunéré':'Contenu promotionnel'} ». Ce choix ne peut plus être changé après la publication.</small>`:''}
+    ${s.brand_organic||s.brand_content?`<small class="muted">Votre vidéo portera la mention « ${s.brand_content?'Partenariat rémunéré':'Contenu promotionnel'} ». Ce choix ne peut plus être changé après la publication.${s.brand_content?' Un contenu de marque ne peut pas être visible par « Moi uniquement ».':''}</small>`:''}
     <small class="muted">En publiant, vous acceptez la <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>${s.brand_content?' et la <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a>':''} de TikTok.${cr.max_video_post_duration_sec?' Durée maximale sur ce compte : '+ttDurTxt(cr.max_video_post_duration_sec)+'.':''}</small>
     ${editable&&(it.status==='approved'||it.status==='published')&&it.tt_state!=='published'&&it.tt_state!=='processing'?(ttProblems(it).length?`<small class="tt-note">Pour publier : ${esc(ttProblems(it).join(' · '))}</small><div><button class="sbtn ok" disabled style="opacity:.45;cursor:not-allowed" title="${esc(ttProblems(it).join(' · '))}">🎵 Publier sur TikTok</button></div>`:`<div><button class="sbtn ok" onclick="ttPublishNow('${id}',this)">${s.mode==='draft'?'🎵 Envoyer en brouillon sur TikTok':'🎵 Publier sur TikTok'}</button></div><small class="muted">Rien ne part sans ce clic ou votre validation. Après l’envoi, TikTok peut mettre quelques minutes à afficher la vidéo.</small>`):''}
   </div>`;

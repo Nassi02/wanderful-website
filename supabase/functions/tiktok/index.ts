@@ -137,7 +137,7 @@ function problems(it: any, conn: any) {
   if (!s.privacy) p.push('Visibilité TikTok à choisir');
   else if (!conn.audited && s.mode !== 'draft' && s.privacy !== 'SELF_ONLY') p.push('Tant que TikTok n’a pas validé l’app, seule la visibilité « Moi uniquement » est possible');
   if (s.brand_content && s.privacy === 'SELF_ONLY') p.push('Un contenu de marque (partenariat) ne peut pas être privé sur TikTok');
-  if (s.brand && !s.brand_organic && !s.brand_content) p.push('Contenu commercial : choisir « Votre marque » ou « Contenu de marque »');
+  if (s.brand && !s.brand_organic && !s.brand_content) p.push('Contenu commercial : indiquer s’il fait la promotion de votre marque, d’un tiers ou des deux');
   return p;
 }
 // Durée d'un MP4/MOV, lue dans l'en-tête « mvhd » (null si introuvable)
