@@ -11,7 +11,9 @@ const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(SB_URL, (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SECRET_KEY'))!);
 const CLIENT_KEY = (Deno.env.get('TT_CLIENT_KEY') || '').trim();
 const CLIENT_SECRET = (Deno.env.get('TT_CLIENT_SECRET') || '').trim();
-const MEDIA_BASE = (Deno.env.get('TT_MEDIA_BASE') || '').trim().replace(/\/$/, '');
+// Fichiers des posts : service Cloudflare « wanderful-medias » (cloudflare/wanderful-medias.js)
+const MEDIA = 'https://wanderful-medias.marketingwanderful.workers.dev/storage/v1/object/public/content/';
+const PULL = Deno.env.get('TT_PULL') === '1'; // seulement si l'adresse ci-dessus est vérifiée chez TikTok
 const REDIRECT = SB_URL.replace(/\/$/, '') + '/functions/v1/tiktok';
 const BACK = 'https://wanderful-marketing.com/espace-client/';
 const SCOPES = 'user.info.basic,video.publish,video.upload';
@@ -134,7 +136,7 @@ function problems(it: any, conn: any) {
   const m = mediaOf(it), p: string[] = [], s = settingsOf(it);
   if (m.length !== 1 || !isVid(m[0], it.media_type)) p.push('TikTok : une seule vidéo par publication (les photos ne sont pas encore prises en charge)');
   // Uniquement des fichiers déposés dans l'espace client (jamais une adresse extérieure)
-  if (m.length && !m[0].startsWith(SB_URL + '/storage/v1/object/public/content/')) p.push('Vidéo à déposer dans l’espace client');
+  if (m.length && !m[0].startsWith(MEDIA)) p.push('Vidéo à déposer dans l’espace client');
   if (captionOf(it).length > 2200) p.push('Texte TikTok de plus de 2 200 caractères');
   if (!s.privacy) p.push('Visibilité TikTok à choisir');
   else if (!conn.audited && s.mode !== 'draft' && s.privacy !== 'SELF_ONLY') p.push('Tant que TikTok n’a pas validé l’app, seule la visibilité « Moi uniquement » est possible');
@@ -184,6 +186,8 @@ async function send(it: any, conn: any) {
   const cr = await creatorInfo(token);
   await admin.from('tt_connections').update({ creator: cr, updated_at: new Date().toISOString() }).eq('client_id', conn.client_id);
   if (!draft && !cr.privacy_level_options.includes(s.privacy)) throw new Error('La visibilité « ' + s.privacy + ' » n’est pas proposée par ce compte TikTok : choisis-en une autre.');
+  const { data: sp } = await admin.from('clients').select('self_serve').eq('id', it.client_id).maybeSingle();
+  if (sp?.self_serve && !mediaOf(it)[0].startsWith(MEDIA + it.client_id + '/')) throw new Error('Vidéo à déposer dans votre espace');
   const res = await fetch(mediaOf(it)[0]);
   if (!res.ok) throw new Error('Vidéo introuvable (HTTP ' + res.status + ')');
   const bin = new Uint8Array(await res.arrayBuffer());
@@ -191,9 +195,8 @@ async function send(it: any, conn: any) {
   if (!draft && max && secs && secs > max) throw new Error('Vidéo trop longue pour ce compte TikTok : ' + Math.round(secs) + ' s, maximum ' + max + ' s.');
   const size = bin.byteLength, MB = 1024 * 1024;
   const chunk = size <= 64 * MB ? size : 10 * MB, count = size <= 64 * MB ? 1 : Math.floor(size / chunk);
-  // Avec un domaine de médias vérifié chez TikTok (TT_MEDIA_BASE), TikTok vient chercher la vidéo ; sinon envoi du fichier
-  const src = mediaOf(it)[0], pull = !!MEDIA_BASE && src.startsWith(SB_URL);
-  const source_info = pull ? { source: 'PULL_FROM_URL', video_url: MEDIA_BASE + src.slice(SB_URL.length) }
+  const pull = PULL;
+  const source_info = pull ? { source: 'PULL_FROM_URL', video_url: mediaOf(it)[0] }
     : { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunk, total_chunk_count: count };
   let d: any;
   if (draft) d = await tt('/post/publish/inbox/video/init/', token, { source_info });
@@ -232,7 +235,7 @@ async function check(it: any, conn: any) {
     // Espace en libre-service : le fichier est effacé dès que TikTok l'a reçu
     const { data: own } = await admin.from('clients').select('self_serve').eq('id', it.client_id).maybeSingle();
     const file = own?.self_serve ? decodeURIComponent((mediaOf(it)[0] || '').split('/public/content/')[1]?.split('?')[0] || '') : '';
-    if (file.startsWith(it.client_id + '/')) { const { error } = await admin.storage.from('content').remove([file]); if (!error) upd.media_url = null; }
+    if (file.startsWith(it.client_id + '/')) { const { error } = await admin.rpc('media_effacer', { p_path: file }); if (!error) upd.media_url = null; }
     await admin.from('content_items').update(upd).eq('id', it.id);
     return 'done';
   }
