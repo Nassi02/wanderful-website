@@ -81,3 +81,15 @@ create policy content_self_only_video on storage.objects as restrictive for inse
 drop policy if exists content_self_delete on storage.objects;
 create policy content_self_delete on storage.objects for delete to authenticated
   using (bucket_id = 'content' and is_self_client(my_client_id()) and (storage.foldername(name))[1] = my_client_id()::text);
+
+-- Les alertes Telegram de l'agence ignorent les espaces en libre-service (l'agence ne voit pas leur contenu)
+do $mig$ begin
+  if to_regprocedure('public.tg_alerte_contenu()') is not null then
+    execute replace(pg_get_functiondef('public.tg_alerte_contenu()'::regprocedure), E'    select regexp_replace(c.name',
+      E'    if exists (select 1 from public.clients s where s.id = new.client_id and s.self_serve) then return null; end if;\n    select regexp_replace(c.name');
+  end if;
+  if to_regprocedure('public.tg_alerte_connexion()') is not null then
+    execute replace(pg_get_functiondef('public.tg_alerte_connexion()'::regprocedure), 'if new.status = ''error'' and',
+      'if not exists (select 1 from public.clients s where s.id = new.client_id and s.self_serve) and new.status = ''error'' and');
+  end if;
+end $mig$;
