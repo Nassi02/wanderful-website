@@ -35,7 +35,7 @@ function heads(o) {
   if (!h.get("Content-Type")) h.set("Content-Type", "application/octet-stream");
   if (!h.get("Cache-Control")) h.set("Cache-Control", "public, max-age=3600");
   h.set("ETag", o.httpEtag); h.set("Last-Modified", o.uploaded.toUTCString()); h.set("Accept-Ranges", "bytes");
-  h.set("X-Content-Type-Options", "nosniff"); h.set("Content-Security-Policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"); h.set("X-Robots-Tag", "noindex");
+  h.set("X-Content-Type-Options", "nosniff"); h.set("X-Robots-Tag", "noindex");
   return h;
 }
 async function read(req, env, k) {
