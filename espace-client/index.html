@@ -2184,7 +2184,7 @@ async function uploadFbMedia(id){
       const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
       const path=state.client.id+'/'+id+'/fb-'+(n+1)+'.'+ext;
       await uploadXhr(path,f,(function(base){return function(loaded){if(prog)prog.innerHTML=progHtml('Envoi du visuel Facebook — '+Math.round((base+loaded)/total*100)+' %',Math.round((base+loaded)/total*100),fmtMo(base+loaded)+' / '+fmtMo(total));};})(done));
-      done+=f.size;urls.push(sb.storage.from('content').getPublicUrl(path).data.publicUrl+'?t='+Date.now());}
+      done+=f.size;urls.push(mediaUrl(path)+'?t='+Date.now());}
     const brief=Object.assign({},(keep&&keep.brief)||it.brief||{},{fb_media:urls,fb_media_type:fs[0].type});
     const upd={brief};if(keep)upd.caption=keep.cap;
     const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error)throw error;
@@ -2328,7 +2328,8 @@ function thumbGrab(src){return new Promise((res,rej)=>{const v=document.createEl
   v.onloadedmetadata=()=>{v.currentTime=Math.min(0.5,(v.duration||1)/2);};
   v.onseeked=()=>{try{const k=Math.min(1,480/(v.videoWidth||480)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>b?end(null,b):end(new Error('image')),'image/jpeg',.78);}catch(e){end(e);}};
   v.src=src;});}
-async function thumbSend(path,b){const {error}=await sb.storage.from('content').upload(path,b,{upsert:true,contentType:'image/jpeg',cacheControl:'86400'});if(error)throw error;}
+async function thumbSend(path,b){const s=(await sb.auth.getSession()).data.session;if(!s)throw new Error('session');
+  const r=await fetch(mediaUrl(path),{method:'PUT',headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'image/jpeg','x-cache-control':'public, max-age=86400'},body:b});if(!r.ok)throw new Error('miniature '+r.status);}
 async function thumbFromFile(path,file){const o=URL.createObjectURL(file);try{await thumbSend(path+'.thumb.jpg',await thumbGrab(o));}catch(e){}URL.revokeObjectURL(o);}
 /* =================== APERÇU DU FEED INSTAGRAM =================== */
 function isVideo(url,it){return /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url||'')||/video/i.test((it&&it.media_type)||'');}
@@ -3032,7 +3033,7 @@ async function qiAdd(file){const el=document.getElementById('qiIn');const t=(el.
 async function inspUpload(id,f){const it=(state.data.content||[]).find(c=>c.id===id);if(!it||!f)return;if(DEMO){toast('Envoi indisponible en démo');return;}
   const ext=(f.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,''),path=it.client_id+'/inspiration/'+id+'.'+ext;
   try{await uploadXhr(path,f,(l)=>toast('Envoi de l\'inspiration… '+Math.round(l/f.size*100)+' %'));
-    const b=Object.assign({},it.brief||{},{inspiration_file:sb.storage.from('content').getPublicUrl(path).data.publicUrl+'?t='+Date.now()});
+    const b=Object.assign({},it.brief||{},{inspiration_file:mediaUrl(path)+'?t='+Date.now()});
     const {error}=await sb.from('content_items').update({brief:b}).eq('id',id);if(error)throw error;it.brief=b;
     (state._allContent||[]).forEach(x=>{if(x.id===id)x.brief=b;});toast('🎞 Inspiration ajoutée');go(state.section);
   }catch(e){toast('Erreur : '+(e.message||e));}}
@@ -3102,7 +3103,7 @@ async function kbUpload(id,files){const fs=[...files];if(!fs.length)return;const
   const total=fs.reduce((a,f)=>a+f.size,0);let done=0;const urls=[];
   try{for(let n=0;n<fs.length;n++){const f=fs[n],ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,''),path=state.client.id+'/'+id+(fs.length>1?('/'+(n+1)):'')+'.'+ext;
       await uploadXhr(path,f,(loaded)=>toast('Envoi du contenu… '+Math.round((done+loaded)/total*100)+' %'));done+=f.size;
-      urls.push(sb.storage.from('content').getPublicUrl(path).data.publicUrl+'?t='+Date.now());}
+      urls.push(mediaUrl(path)+'?t='+Date.now());}
     const upd={media_url:urls.length>1?JSON.stringify(urls):urls[0],media_type:fs[0].type,status:(it.status==='idea'||!it.status)?'produced':it.status};
     const {error}=await sb.from('content_items').update(upd).eq('id',id);if(error)throw error;Object.assign(it,upd);toast('✓ Contenu déposé');go(state.section);if(upd.status==='produced'&&!hasFutureDate(it))askSendDate(it,()=>go(state.section));
   }catch(e){toast('Erreur : '+(e.message||e));}}
@@ -3465,7 +3466,7 @@ async function optAdd(id){const inp=document.getElementById('optFile'),fs=inp&&i
       if(DEMO)urls.push(URL.createObjectURL(f));
       else{const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,''),path=state.client.id+'/'+id+'/v'+stamp+'-'+(n+1)+'.'+ext;
         await uploadXhr(path,f,l=>{const pct=Math.round((done+l)/total*100);prog.innerHTML=progHtml('Envoi en cours, '+pct+' %',pct,'Ne ferme pas cette fenêtre.');});
-        urls.push(sb.storage.from('content').getPublicUrl(path).data.publicUrl);}
+        urls.push(mediaUrl(path));}
       done+=f.size;}
     let options=optsOf(it).slice();if(!options.length&&it.media_url)options=[{label:'Version 1',desc:'',url:it.media_url,type:it.media_type||''}];
     options.push({label:'Version '+(options.length+1),desc:'',url:urls.length>1?JSON.stringify(urls):urls[0],type:fs[0].type});
@@ -3666,21 +3667,23 @@ function progHtml(label,pct,sub){
     +'<div style="height:100%;width:'+p+'%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#16a34a);transition:width .25s"></div></div>'
     +'<div style="margin-top:5px;line-height:1.5">'+sub+'</div>';
 }
+/* Les fichiers des posts sont rangés chez Cloudflare (service « wanderful-medias », code dans cloudflare/). Même forme d'adresse qu'avant. */
+function mediaUrl(path){return (CFG.MEDIA_URL||'https://wanderful-medias.marketingwanderful.workers.dev')+'/storage/v1/object/public/content/'+String(path).split('/').map(encodeURIComponent).join('/');}
 function uploadXhr(path,file,onProg){
   return sb.auth.getSession().then(function(s){
     var tok=(s&&s.data&&s.data.session)?s.data.session.access_token:null;
     if(!tok) throw new Error('Session expirée — reconnecte-toi puis réessaie.');
     return new Promise(function(res,rej){
       var xhr=new XMLHttpRequest();
-      xhr.open('POST',CFG.SUPABASE_URL+'/storage/v1/object/content/'+path,true);
+      xhr.open('PUT',mediaUrl(path),true);
       xhr.setRequestHeader('Authorization','Bearer '+tok);
-      xhr.setRequestHeader('apikey',CFG.SUPABASE_ANON_KEY);
-      xhr.setRequestHeader('x-upsert','true');
       xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
       xhr.upload.onprogress=function(e){if(e.lengthComputable&&onProg)onProg(e.loaded);};
       xhr.onload=function(){
         if(xhr.status>=200&&xhr.status<300){if(/^video\//.test(file.type||''))thumbFromFile(path,file);res(true);}
         else if(xhr.status===413||/EntityTooLarge|Payload too large|exceeded the maximum allowed size/i.test(String(xhr.responseText||''))){rej(new Error('Fichier trop lourd — la limite est de 50 Mo par fichier. Compresse ta vidéo (H.264, 1080\u00d71920, ~6 Mbps) puis réessaie.'));}
+        else if(xhr.status===507){rej(new Error('L\'espace de rangement est plein. Préviens Wanderful avant de déposer d\'autres fichiers.'));}
+        else if(xhr.status===415){rej(new Error('Ce type de fichier n\'est pas accepté. Dépose une vidéo, une image ou un PDF.'));}
         else if(xhr.status===401||xhr.status===403){rej(new Error('Session expirée — recharge la page puis réessaie.'));}
         else {rej(new Error('Envoi refusé par le serveur (code '+xhr.status+').'));}
       };
@@ -3725,7 +3728,7 @@ async function uploadContentMedia(id){
         if(prog)prog.innerHTML=progHtml('Envoi en cours — '+pct+' %',pct,(fs.length>1?('Fichier '+(idx+1)+' / '+fs.length+' · '):'')+fmtMo(sent)+' / '+fmtMo(total)+' · '+eta+'<br>⚠️ Ne ferme pas cette fenêtre pendant l\'envoi.');
       };})(done,n));
       done+=f.size;
-      urls.push(sb.storage.from('content').getPublicUrl(path).data.publicUrl+'?t='+Date.now());
+      urls.push(mediaUrl(path)+'?t='+Date.now());
     }
     if(prog)prog.innerHTML=progHtml('Finalisation…',100,'Enregistrement du post…');
     const val=urls.length>1?JSON.stringify(urls):urls[0];
