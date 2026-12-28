@@ -1162,12 +1162,14 @@ function renderSwitcher(selId){
   var sel=document.getElementById('clientSwitch');if(!sel)return;
   var all=state.allClients||[];
   if(!selId&&state.client)selId=state.client.id;
-  var norm=all.filter(function(c){return !isInternalClient(c);});
+  var norm=all.filter(function(c){return !isInternalClient(c)&&!isPastClient(c);});
+  var past=all.filter(function(c){return !isInternalClient(c)&&isPastClient(c);});
   var intr=all.filter(function(c){return isInternalClient(c);});
   function opt(c){return '<option value="'+c.id+'"'+(c.id===selId?' selected':'')+'>'+esc(c.name)+'</option>';}
   var h='';
   if(norm.length)h+='<optgroup label="Clients">'+norm.map(opt).join('')+'</optgroup>';
   if(intr.length)h+='<optgroup label="&#9679; Interne — Wanderful">'+intr.map(opt).join('')+'</optgroup>';
+  if(past.length)h+='<optgroup label="Anciens clients">'+past.map(opt).join('')+'</optgroup>';
   sel.innerHTML=h||all.map(opt).join('');
 }
 function setClientCard(c){
@@ -1244,6 +1246,8 @@ function fmtAgo(d){
   var mo=Math.floor(j/30); if(mo<12)return 'il y a '+mo+' mois';
   return 'il y a '+Math.floor(mo/12)+' an(s)';
 }
+/* ancien client : clients.status = 'Ancien client' (espace gardé, rangé en bas du menu) */
+function isPastClient(c){return !!c&&c.status==='Ancien client';}
 function isInternalClient(c){return !!c && (((c.plan||'').toLowerCase().indexOf('interne')>-1) || /wanderful/i.test(c.name||''));}
 
 /* =================== VIEWS =================== */
@@ -3785,7 +3789,7 @@ async function loadAgAlerts(){
   const c=state.client;
   try{
     if(isInternalClient(c)){
-      const others=(state.allClients||[]).filter(x=>!isInternalClient(x));if(!others.length)return;
+      const others=(state.allClients||[]).filter(x=>!isInternalClient(x)&&!isPastClient(x));if(!others.length)return;
       const ids=others.map(x=>x.id);
       const [r1,r2]=await Promise.all([sb.from('content_items').select('id,client_id,status,title,brief').in('client_id',ids).in('status',['changes_requested','approved','published','produced']),sb.from('onboarding').select('client_id,updated_at').in('client_id',ids)]);
       const rows=others.map(cl=>{const it=(r1.data||[]).filter(x=>x.client_id===cl.id);const ob=(r2.data||[]).find(x=>x.client_id===cl.id);return {cl,al:cliAlerts(it,ob&&ob.updated_at,cl.id)};}).filter(x=>x.al.length);
