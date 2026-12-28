@@ -1,8 +1,8 @@
 // Fonction Edge « instagram » — API Instagram avec connexion Instagram (sans page Facebook)
 //  GET  ?code&state            → retour OAuth : échange du code, jeton longue durée, enregistrement, retour à l'espace client
-//  POST {action:'start'}       → lien de connexion signé (agence)
+//  POST {action:'start'}       → lien de connexion signé (agence, ou entreprise pour son projet)
 //  POST {action:'media'}       → dernières publications du compte (agence ou client du projet) pour l'aperçu du feed
-//  POST {action:'publish_now'} → publie tout de suite un contenu validé (agence)
+//  POST {action:'publish_now'} → publie tout de suite un contenu validé (agence, ou entreprise pour son projet)
 //  POST {cron:true}            → toutes les 5 min : publie les contenus validés arrivés à l'heure, rafraîchit les jetons
 // Secrets requis : IG_APP_SECRET (clé secrète Instagram de l'app). IG_APP_ID a une valeur par défaut.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -14,7 +14,7 @@ const APP_SECRET = Deno.env.get('IG_APP_SECRET') || '';
 const REDIRECT = SB_URL.replace(/\/$/, '') + '/functions/v1/instagram';
 const BACK = 'https://wanderful-marketing.com/espace-client/';
 const G = 'https://graph.instagram.com/v23.0';
-const SCOPES = 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights';
+const SCOPES = 'instagram_business_basic,instagram_business_content_publish';
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -280,10 +280,18 @@ Deno.serve(async (req) => {
       return json({ connected: true, media: r.data || [] });
     } catch (e) { return json({ connected: true, media: [], error: (e as Error).message }); }
   }
-  if (!me.agency) return json({ error: 'Réservé à la vue agence' }, 403);
+  // L'agence pour ses clients ; une entreprise pour son propre projet, si l'option « meta_self » est ouverte
+  const mine = async (cid: string) => {
+    if (!cid) return false;
+    if (me.agency) return true;
+    if (me.client_id !== cid) return false;
+    const { data: c } = await admin.from('clients').select('meta_self,self_serve').eq('id', cid).maybeSingle();
+    return !!c?.meta_self && !c.self_serve;
+  };
   if (body.action === 'start') {
     if (!APP_SECRET) return json({ error: 'Le secret IG_APP_SECRET n’est pas encore enregistré dans Supabase' }, 400);
     if (!cid) return json({ error: 'client_id manquant' }, 400);
+    if (!await mine(cid)) return json({ error: 'Accès refusé' }, 403);
     const state = await signState({ c: cid, u: me.id, e: Date.now() + 7 * 864e5 });
     const u = new URL('https://www.instagram.com/oauth/authorize');
     u.search = new URLSearchParams({ enable_fb_login: '0', force_authentication: '1', client_id: APP_ID, redirect_uri: REDIRECT, response_type: 'code', scope: SCOPES, state }).toString();
@@ -291,7 +299,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === 'publish_now') {
     const { data: it } = await admin.from('content_items').select('*').eq('id', body.id).single();
-    if (!it) return json({ error: 'Contenu introuvable' }, 404);
+    if (!it || !await mine(it.client_id)) return json({ error: 'Contenu introuvable' }, 404);
     if (it.status !== 'approved') return json({ error: 'Seuls les contenus validés peuvent être publiés' }, 400);
     if (it.publish_state === 'published') return json({ error: 'Déjà publié' }, 400);
     const { data: conn } = await admin.from('ig_connections').select('*').eq('client_id', it.client_id).maybeSingle();

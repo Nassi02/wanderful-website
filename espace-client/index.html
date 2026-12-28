@@ -1794,6 +1794,7 @@ function igPlan(it){
   if(it.publish_state==='processing')return {k:'proc',t:'Publication en cours (traitement Instagram)',c:'t-amber'};
   if(it.status!=='approved')return {k:'wait',t:({idea:'Idée',produced:'Produit — à envoyer en validation',pending:'En attente de validation client',changes_requested:'Modification demandée'}[it.status]||'Non validé'),c:'t-grey',d:pb.length?'À prévoir : '+pb.join(' · '):''};
   if(pb.length)return {k:'bad',t:'À corriger avant publication',c:'t-red',d:pb.join(' · ')};
+  if(!at&&metaSelf())return {k:'nodate',t:'Prêt à publier',c:'t-green'};
   if(!at)return {k:'nodate',t:'Pas de date : ne partira pas',c:'t-amber',d:'Choisis une date et une heure de publication.'};
   if(!ig)return {k:'noc',t:'Instagram non connecté',c:'t-grey'};
   if(!ig.publish_enabled)return {k:'off',t:'Publication auto désactivée',c:'t-grey'};
@@ -1801,17 +1802,21 @@ function igPlan(it){
   if(at&&at.getTime()<=now)return {k:'due',t:'Publication au prochain passage (≤ 5 min)',c:'t-green'};
   return {k:'auto',t:'Sera publié automatiquement',c:'t-green'};
 }
+/* Entreprise autorisée à relier et gérer elle-même ses comptes Instagram et Facebook (clients.meta_self) */
+function metaSelf(){return !isAgencyView()&&!isSelf()&&!!(state.client&&state.client.meta_self);}
+function metaCan(){return isAgencyView()||metaSelf();}
 async function igLoad(id){
   state.ig=null;state.igMedia=null;
   if(DEMO){state.ig=(window.PREVIEW_IG&&window.PREVIEW_IG[id])||null;return;}
   try{const {data,error}=await sb.rpc('ig_status',{cid:id});if(!error&&data&&data.length)state.ig=data[0];}catch(e){}
 }
-async function igStart(){
+async function igStart(direct){
   if(DEMO){toast('Aperçu : connexion non disponible');return;}
   const box=document.getElementById('igLink');
   try{const {data,error}=await sb.functions.invoke('instagram',{body:{action:'start',client_id:state.client.id}});
     if(error||!data||!data.url)throw new Error((data&&data.error)||(error&&error.message)||'Lien indisponible');
     try{localStorage.setItem('wf_ig_cid',state.client.id);}catch(e){}
+    if(direct){window.location.href=data.url;return;}
     state._igUrl=data.url;
     state._msg=state._msg||{};
     state._msg.ig=`Bonjour,\n\nPour que Wanderful puisse publier automatiquement vos contenus validés sur Instagram, merci de relier votre compte à votre espace client :\n\n1. Vérifiez que votre compte Instagram est un compte professionnel (Paramètres → Type de compte et outils)\n2. Ouvrez ce lien (valable 7 jours) et connectez-vous avec le compte Instagram de l’entreprise :\n${data.url}\n3. Laissez toutes les autorisations cochées, puis validez\n\nRien n’est publié sans votre validation dans l’espace client. Vous pouvez retirer cet accès à tout moment depuis Instagram (Paramètres → Apps et sites web). Merci !`;
@@ -1860,12 +1865,13 @@ function igReturnNotice(){
 function igReturnClient(){if(!state._igReturn)return null;if(state._igCid)return state._igCid;let id=null;try{id=localStorage.getItem('wf_ig_cid');localStorage.removeItem('wf_ig_cid');}catch(e){}state._igCid=id;return id;}
 /* ---- Carte de connexion (Sources de données + page Réseaux) ---- */
 function igConnectBody(){
+  if(metaSelf())return `<p class="muted" style="margin:8px 0 10px">Reliez votre compte Instagram professionnel pour publier d’ici. Vous pouvez retirer l’accès à tout moment.</p><button class="sbtn ok" onclick="igStart(true)">Connecter mon compte Instagram</button><div id="igLink"></div>`;
   return `<ol class="cn-steps"><li>Le compte Instagram doit être <b>professionnel</b> (entreprise ou créateur) — aucune page Facebook n’est nécessaire.</li>
   <li>Génère le lien de connexion de ce projet, puis connecte-toi toi-même (si tu as les accès du compte) ou envoie le message au client : <button class="sbtn ok" onclick="igStart()">Générer le lien de connexion</button><div id="igLink"></div></li>
   <li>Une fois connecté, active la publication automatique dans « Réseaux & publication ».</li></ol><small class="muted">${IG_MSG_NOTE}</small>`;
 }
 function igCard(){
-  const ig=state.ig,ag=isAgencyView();
+  const ig=state.ig,ag=metaCan();
   if(!ig)return `<div class="card ig-card"><div class="ig-h"><span class="pico ig-bg">◉</span><div><b>Instagram</b><small>Non connecté — la publication automatique est inactive.</small></div></div>${ag?igConnectBody():'<p class="muted" style="margin:8px 0 0">Wanderful vous enverra un lien pour relier votre compte.</p>'}</div>`;
   const exp=ig.token_expires_at?new Date(ig.token_expires_at):null;
   return `<div class="card ig-card"><div class="ig-h">${ig.profile_picture_url?`<img class="ig-av" src="${esc(ig.profile_picture_url)}" alt="">`:'<span class="pico ig-bg">◉</span>'}<div><b>@${esc(ig.username||'')}</b><small>${ig.followers!=null?nf(ig.followers)+' abonnés · ':''}${ig.account_type==='MEDIA_CREATOR'?'compte créateur':'compte professionnel'} · connecté le ${dfr((ig.connected_at||'').slice(0,10))}</small></div>
@@ -1878,14 +1884,14 @@ function igCard(){
 }
 function igQueue(){
   const items=((state.data&&state.data.content)||[]).filter(x=>netsOf(x).includes('instagram')&&(x.scheduled_at||x.status==='approved'||x.status==='pending'));
-  const now=Date.now(),ag=isAgencyView();
+  const now=Date.now(),ag=metaCan();
   const today=new Date();today.setHours(0,0,0,0);
   const open=items.filter(x=>x.status!=='published'&&x.publish_state!=='published').sort((a,b)=>(igAt(a)||0)-(igAt(b)||0));
   const up=open.filter(x=>x.publish_state||!x.scheduled_at||(igAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0));
   const missed=open.filter(x=>!up.includes(x));
   const recent=items.filter(x=>x.status==='published'||x.publish_state==='published').sort((a,b)=>new Date(b.published_at||b.scheduled_at)-new Date(a.published_at||a.scheduled_at)).slice(0,6);
   const row=it=>{const s=igPlan(it),at=igAt(it);
-    const btn=s.k==='nodate'?`<button class="sbtn ghost" onclick="${it.status==='approved'?`askNewDate(state.data.content.find(c=>String(c.id)==='${esc(it.id)}'))`:`openContentModal('${esc(it.id)}')`}">Choisir une date</button>`:ag&&it.status==='approved'&&state.ig&&(s.k==='auto'||s.k==='due'||s.k==='old'||s.k==='off'||s.k==='err')?`<button class="sbtn ghost" onclick="igPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'';
+    const btn=s.k==='nodate'&&metaSelf()&&state.ig?`<button class="sbtn ghost" onclick="igPublishNow('${esc(it.id)}',this)">Publier maintenant</button>`:s.k==='nodate'?`<button class="sbtn ghost" onclick="${it.status==='approved'?`askNewDate(state.data.content.find(c=>String(c.id)==='${esc(it.id)}'))`:`openContentModal('${esc(it.id)}')`}">Choisir une date</button>`:ag&&it.status==='approved'&&state.ig&&(s.k==='auto'||s.k==='due'||s.k==='old'||s.k==='off'||s.k==='err')?`<button class="sbtn ghost" onclick="igPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'';
     return `<div class="igq-row"><div class="igq-when">${at?igDt(at):'<span style="color:#b45309">Sans date</span>'}${at&&at.getTime()<now&&s.k!=='pub'?' <span class="muted">(passé)</span>':''}</div><div class="igq-main" onclick="openContentModal('${esc(it.id)}')"><b>${esc(it.title||'')}</b><small>${mediaList(it).length?IG_KIND[igKind(it)]+' · '+mediaList(it).length+' média(s)':esc(it.type||'Post')+' · visuel à venir'}</small>${s.d?`<small class="igq-err">${esc(s.d)}</small>`:''}</div><div class="igq-st"><span class="tag ${s.c}">${s.t}</span>${it.permalink?`<a href="${esc(it.permalink)}" target="_blank" rel="noopener">Voir ↗</a>`:''}${btn}</div></div>`;};
   return `<div class="card"><div class="section-title" style="margin:0 0 8px">Prochaines publications Instagram</div>${up.length?up.map(row).join(''):'<p class="muted">Aucun contenu Instagram à venir.</p>'}
     ${missed.length?`<details class="igq-missed"><summary>${missed.length} contenu(s) à date passée, jamais publié(s) — à reprogrammer ou publier</summary>${missed.map(row).join('')}</details>`:''}
@@ -1917,9 +1923,11 @@ function socialView(){
   const others=((state.data&&state.data.social)||[]).filter(s=>!['instagram','linkedin','tiktok','facebook'].includes((s.platform||'').toLowerCase()));
   return `<div class="sec-head"><h3>Réseaux & publication</h3><p>Connexions Instagram, Facebook, LinkedIn et TikTok, publication automatique des contenus validés et suivi.</p></div>
   <div class="grid g2 igg">${igCard()}${fbCard()}${liCard()}${ttCard()}</div>
+  ${metaNewCard()}
   ${state.tt?ttQueue():''}
   ${igQueue()}
   ${fbQueue()}
+  ${fbPostsCard()}
   ${liQueue()}
   ${state.tt?'':ttQueue()}
   <div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 6px">Comment ça marche</div><ul class="s2-list"><li><span class="mk">1</span><span>Le contenu est produit, puis <b>validé par le client</b> dans l’espace.</span></li><li><span class="mk">2</span><span>À la date prévue (heure du contenu ou heure par défaut), il est <b>publié automatiquement</b> sur les réseaux cochés (Instagram, Facebook, LinkedIn, TikTok).</span></li><li><span class="mk">3</span><span>Le lien de la publication apparaît ici ; en cas d’échec, la raison s’affiche et rien n’est republié sans action.</span></li></ul><button class="sbtn ghost" onclick="go('feed')">Aperçu du feed →</button></div>
@@ -2129,6 +2137,7 @@ function fbPlan(it){
   if(it.fb_state==='processing')return {k:'proc',t:'Publication en cours',c:'t-amber'};
   if(it.status!=='approved'&&it.status!=='published')return {k:'wait',t:({idea:'Idée',produced:'Produit — à envoyer en validation',pending:'En attente de validation client',changes_requested:'Modification demandée'}[it.status]||'Non validé'),c:'t-grey',d:(pb.length&&fbMedia(it).length)?'À prévoir : '+pb.join(' · '):''};
   if(pb.length)return {k:'bad',t:'À corriger avant publication',c:'t-red',d:pb.join(' · ')};
+  if(!at&&metaSelf())return {k:'nodate',t:'Prêt à publier',c:'t-green'};
   if(!at)return {k:'nodate',t:'Pas de date : ne partira pas',c:'t-amber',d:'Choisis une date et une heure de publication.'};
   if(!fbc)return {k:'noc',t:'Facebook non connecté',c:'t-grey'};
   if(!fbc.page_id)return {k:'noc',t:'Page Facebook à choisir',c:'t-amber'};
@@ -2137,14 +2146,53 @@ function fbPlan(it){
   if(at.getTime()<=Date.now())return {k:'due',t:'Publication au prochain passage (≤ 5 min)',c:'t-green'};
   return {k:'auto',t:'Sera publié automatiquement',c:'t-green'};
 }
-async function fbLoad(id){state.fb=null;if(DEMO){state.fb=(window.PREVIEW_FB&&window.PREVIEW_FB[id])||null;return;}
+/* Derniers posts de la page Facebook reliée (lecture seule) */
+async function fbLoadPosts(){
+  if(!state.fb||!state.fb.page_id||state.fbPosts)return;
+  const cid=state.client.id;state.fbPosts={loading:1,items:[]};
+  if(DEMO)state.fbPosts={items:window.PREVIEW_FBPOSTS||[]};
+  else try{const {data}=await sb.functions.invoke('facebook',{body:{action:'posts',client_id:cid}});state.fbPosts={items:(data&&data.posts)||[],error:data&&data.error};}
+  catch(e){state.fbPosts={items:[],error:e.message};}
+  const el=document.getElementById('fbPosts');if(el&&state.client.id===cid)el.innerHTML=fbPostsHtml();
+}
+function fbPostsHtml(){const p=state.fbPosts;
+  if(!p||p.loading)return '<p class="muted">Chargement…</p>';
+  if(p.error)return `<p class="muted">Les posts de la page ne peuvent pas être lus pour le moment. (${esc(p.error)})</p>`;
+  if(!p.items.length)return '<p class="muted">Aucun post sur cette page pour le moment.</p>';
+  return p.items.map(x=>`<div class="igq-row">${x.full_picture?`<img src="${esc(x.full_picture)}" alt="" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex-shrink:0">`:''}<div class="igq-main"><b>${esc((x.message||'Post sans texte').slice(0,110))}</b><small>${x.created_time?dtfr(x.created_time):''}</small></div><div class="igq-st">${/^https:\/\//.test(x.permalink_url||'')?`<a href="${esc(x.permalink_url)}" target="_blank" rel="noopener">Voir ↗</a>`:''}</div></div>`).join('');}
+function fbPostsCard(){if(!state.fb||!state.fb.page_id)return '';setTimeout(fbLoadPosts,0);
+  return `<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Derniers posts de la page « ${esc(state.fb.page_name||'')} »</div><div id="fbPosts">${fbPostsHtml()}</div></div>`;}
+/* Nouveau post créé par l’entreprise (Instagram et/ou Facebook) */
+function metaNewCard(){if(!metaSelf()||!(state.ig||(state.fb&&state.fb.page_id)))return '';
+  return `<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Nouveau post</div><div class="field"><label>Titre (visible par vous seul)</label><input id="mpTitle" maxlength="120" placeholder="Ex. Nouvelle vitrine"></div><div class="field"><label>Photo JPEG ou vidéo MP4, 50 Mo maximum</label><input type="file" id="mpFile" accept="image/jpeg,video/mp4"></div><div class="field"><label>Texte du post</label><textarea id="mpCap" rows="3" maxlength="2200" placeholder="Votre texte et vos hashtags"></textarea></div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px"><label class="tt-chk"><input type="checkbox" id="mpIg" ${state.ig?'checked':'disabled'}> Instagram${state.ig?'':' <small>(non connecté)</small>'}</label><label class="tt-chk"><input type="checkbox" id="mpFb" ${state.fb&&state.fb.page_id?'checked':'disabled'}> Facebook${state.fb&&state.fb.page_id?'':' <small>(non connecté)</small>'}</label></div>
+  <div id="mpProg" class="muted" style="font-size:12.5px"></div><button class="sbtn ok" id="mpBtn" onclick="metaAdd()">Créer le post</button><small class="muted" style="display:block;margin-top:6px">Rien n’est publié à cette étape : vous relisez, puis vous cliquez sur « Publier maintenant ».</small></div>`;}
+async function metaAdd(){
+  const g=k=>document.getElementById(k),t=g('mpTitle').value.trim(),f=g('mpFile').files[0],cap=g('mpCap').value.trim(),b=g('mpBtn'),pr=g('mpProg'),nets=[g('mpIg').checked&&'instagram',g('mpFb').checked&&'facebook'].filter(Boolean);
+  if(!t){toast('Donnez un titre au post');return;}if(!f||!/\.(jpe?g|mp4)$/i.test(f.name)){toast('Choisissez une photo JPEG ou une vidéo MP4');return;}
+  if(f.size>52428800){toast('Fichier trop lourd : 50 Mo maximum');return;}if(!nets.length){toast('Choisissez Instagram, Facebook ou les deux');return;}
+  b.disabled=true;
+  try{
+    if(DEMO){state.data.content.push({id:'m_'+Date.now(),client_id:state.client.id,platform:nets[0],type:'Post',title:t,caption:cap,status:'approved',media_url:URL.createObjectURL(f)+(/mp4$/i.test(f.name)?'#v.mp4':'#i.jpg'),media_type:f.type,brief:{nets,fb_off:!nets.includes('facebook')}});}
+    else{
+      const r=await sb.rpc('meta_self_add',{p_title:t,p_caption:cap,p_nets:nets});if(r.error)throw r.error;const id=r.data;
+      const path=state.client.id+'/'+id+'.'+f.name.split('.').pop().toLowerCase();
+      await uploadXhr(path,f,n=>{pr.textContent='Dépôt en cours : '+Math.round(n/f.size*100)+' %';});
+      const u=await sb.from('content_items').update({media_url:mediaUrl(path),media_type:f.type}).eq('id',id);if(u.error)throw u.error;
+      state.data.content=await fetchTable('content_items',state.client.id);
+    }
+    go('social');toast('✓ Post créé : relisez-le, puis publiez-le');
+  }catch(e){b.disabled=false;pr.textContent='';toast('⚠️ '+(e.message||e));if(!DEMO)state.data.content=await fetchTable('content_items',state.client.id);}
+}
+async function fbLoad(id){state.fb=null;state.fbPosts=null;if(DEMO){state.fb=(window.PREVIEW_FB&&window.PREVIEW_FB[id])||null;return;}
   try{const {data,error}=await sb.rpc('fb_status',{cid:id});if(!error&&data&&data.length)state.fb=data[0];}catch(e){}}
-async function fbStart(){
+async function fbStart(direct){
   if(DEMO){toast('Aperçu : connexion non disponible');return;}
   const box=document.getElementById('fbLink');
   try{const {data,error}=await sb.functions.invoke('facebook',{body:{action:'start',client_id:state.client.id}});
     if(error||!data||!data.url)throw new Error((data&&data.error)||(error&&error.message)||'Lien indisponible');
     try{localStorage.setItem('wf_ig_cid',state.client.id);}catch(e){}
+    if(direct){window.location.href=data.url;return;}
     state._fbUrl=data.url;state._msg=state._msg||{};
     state._msg.fb=`Bonjour,\n\nPour que Wanderful puisse publier automatiquement vos contenus validés sur votre page Facebook, merci de la relier à votre espace client :\n\n1. Vous devez être administrateur de la page Facebook de l’entreprise (accès complet / contrôle total)\n2. Ouvrez ce lien (valable 7 jours) et connectez-vous avec votre compte Facebook :\n${data.url}\n3. Cochez la page de l’entreprise quand Facebook vous le demande, et laissez toutes les autorisations activées\n\nRien n’est publié sans votre validation dans l’espace client. Vous pouvez retirer cet accès à tout moment dans Facebook (Paramètres → Intégrations professionnelles). Merci !`;
     if(box)box.innerHTML=`<div class="cn-f" style="flex-wrap:wrap"><button class="sbtn ok" onclick="window.location.href=state._fbUrl">Se connecter maintenant (compte Facebook ouvert sur cet appareil)</button><button class="sbtn ghost" onclick="navigator.clipboard.writeText(state._msg.fb).then(()=>toast('Message copié'),()=>toast('Copie impossible'))">Copier le message pour le client</button></div><small class="muted">Lien valable 7 jours, propre à ce projet (${esc(state.client.name)}).</small>`;
@@ -2175,12 +2223,13 @@ async function fbPublishNow(id,btn){
   go(state.section);
 }
 function fbConnectBody(){
+  if(metaSelf())return `<p class="muted" style="margin:8px 0 10px">Reliez la page Facebook de votre entreprise pour publier d’ici. Vous devez en être administrateur. Vous pouvez retirer l’accès à tout moment.</p><button class="sbtn ok" onclick="fbStart(true)">Connecter ma page Facebook</button><div id="fbLink"></div>`;
   return `<ol class="cn-steps"><li>La personne qui connecte doit être <b>administrateur de la page Facebook</b> de l’entreprise.</li>
   <li>Génère le lien de connexion de ce projet, puis connecte-toi (si tu es admin de la page) ou envoie le message au client : <button class="sbtn ok" onclick="fbStart()">Générer le lien de connexion</button><div id="fbLink"></div></li>
   <li>Une fois connecté, choisis la page puis active la publication automatique dans « Réseaux & publication ».</li></ol><small class="muted">${FB_NOTE}</small>`;
 }
 function fbCard(){
-  const f=state.fb,ag=isAgencyView();
+  const f=state.fb,ag=metaCan();
   if(!f)return `<div class="card ig-card"><div class="ig-h"><span class="pico fb-bg">f</span><div><b>Facebook</b><small>Non connecté — la publication automatique est inactive.</small></div></div>${ag?fbConnectBody():'<p class="muted" style="margin:8px 0 0">Wanderful vous enverra un lien pour relier votre page.</p>'}</div>`;
   const ch=Array.isArray(f.page_choices)?f.page_choices:[];
   const pick=!f.page_id||ch.length>1?`<div class="ig-sw"><span>Page publiée</span>${ag?`<select onchange="fbSettings(null,null,this.value,null)"><option value="">— choisir —</option>${ch.map(o=>`<option value="${esc(o.id)}" ${o.id===f.page_id?'selected':''}>${esc(o.name)}</option>`).join('')}</select>`:`<b>${esc(f.page_name||'—')}</b>`}</div>`:'';
@@ -2197,12 +2246,12 @@ function fbCard(){
 function fbQueue(){
   const items=((state.data&&state.data.content)||[]).filter(x=>fbIncluded(x));
   if(!items.length)return '';
-  const ag=isAgencyView(),today=new Date();today.setHours(0,0,0,0);
+  const ag=metaCan(),today=new Date();today.setHours(0,0,0,0);
   const open=items.filter(x=>x.fb_state!=='published').sort((a,b)=>(fbAt(a)||0)-(fbAt(b)||0));
   const up=open.filter(x=>x.fb_state||!x.scheduled_at||(fbAt(x)||0)>=today).sort((a,b)=>(a.scheduled_at?1:0)-(b.scheduled_at?1:0));
   const recent=items.filter(x=>x.fb_state==='published').sort((a,b)=>new Date(b.fb_published_at)-new Date(a.fb_published_at)).slice(0,6);
   const row=it=>{const s=fbPlan(it),at=fbAt(it);
-    const btn=s.k==='nodate'?`<button class="sbtn ghost" onclick="openContentModal('${esc(it.id)}')">Choisir une date</button>`:(ag&&(it.status==='approved'||it.status==='published')&&state.fb&&state.fb.page_id&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ghost" onclick="fbPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'');
+    const btn=s.k==='nodate'&&metaSelf()&&state.fb&&state.fb.page_id?`<button class="sbtn ghost" onclick="fbPublishNow('${esc(it.id)}',this)">Publier maintenant</button>`:s.k==='nodate'?`<button class="sbtn ghost" onclick="openContentModal('${esc(it.id)}')">Choisir une date</button>`:(ag&&(it.status==='approved'||it.status==='published')&&state.fb&&state.fb.page_id&&['auto','due','old','off','err'].includes(s.k)?`<button class="sbtn ghost" onclick="fbPublishNow('${esc(it.id)}',this)">${s.k==='err'?'Réessayer':'Publier maintenant'}</button>`:'');
     const own=fbOwnMedia(it).length?' · visuel propre à Facebook':'';
     return `<div class="igq-row"><div class="igq-when">${at?igDt(at):'<span style="color:#b45309">Sans date</span>'}</div><div class="igq-main" onclick="openContentModal('${esc(it.id)}')"><b>${esc(it.title||'')}</b><small>${(!fbMedia(it).length&&it.status!=='approved'&&it.status!=='published')?'visuel à venir':FB_KIND[fbKind(it)]}${own}${fbLink(it)?' · avec lien':''}</small>${s.d?`<small class="igq-err">${esc(s.d)}</small>`:''}</div><div class="igq-st"><span class="tag ${s.c}">${s.t}</span>${it.fb_permalink?`<a href="${esc(it.fb_permalink)}" target="_blank" rel="noopener">Voir ↗</a>`:''}${btn}</div></div>`;};
   return `<div class="card" style="margin-top:14px"><div class="section-title" style="margin:0 0 8px">Prochaines publications Facebook</div>${up.length?up.map(row).join(''):'<p class="muted">Aucun contenu Facebook à venir.</p>'}
@@ -2236,7 +2285,7 @@ function fbBoxExtra(it){
     <input type="file" id="fbFile" accept="image/*,video/*" multiple style="display:none" onchange="uploadFbMedia('${esc(it.id)}')">
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sbtn ghost" style="font-size:12px" onclick="document.getElementById('fbFile').click()">${own.length?'🔁 Remplacer le visuel Facebook':'📎 Mettre un autre visuel pour Facebook'}</button>${own.length?`<button class="sbtn ghost" style="font-size:12px" onclick="clearFbMedia('${esc(it.id)}')">↩︎ Reprendre le visuel Instagram</button>`:''}</div>
     <div id="fbProg" style="font-size:12px;color:var(--muted);margin-top:6px"></div></div>
-  ${(state.fb&&isAgencyView()&&(it.status==='approved'||it.status==='published')&&it.fb_state!=='published'&&state.fb.page_id&&!fbProblems(it).length)?`<button class="sbtn ok" style="margin-top:10px" onclick="fbPublishNow('${esc(it.id)}',this)">📘 Publier maintenant sur Facebook</button>`:''}
+  ${(state.fb&&metaCan()&&(it.status==='approved'||it.status==='published')&&it.fb_state!=='published'&&state.fb.page_id&&!fbProblems(it).length)?`<button class="sbtn ok" style="margin-top:10px" onclick="fbPublishNow('${esc(it.id)}',this)">📘 Publier maintenant sur Facebook</button>`:''}
   ${it.fb_state==='error'?`<div class="pil-warn" style="margin-top:8px">⚠️ ${esc(it.fb_error||'')}</div>`:''}${it.fb_permalink?`<div style="margin-top:8px"><a href="${esc(it.fb_permalink)}" target="_blank" rel="noopener">Voir sur Facebook ↗</a></div>`:''}`;
 }
 async function uploadFbMedia(id){

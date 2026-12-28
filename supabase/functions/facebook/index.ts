@@ -1,7 +1,8 @@
 // Fonction Edge « facebook » — API Pages Facebook (connexion Facebook Login for Business)
 //  GET  ?code&state             → retour OAuth : jeton longue durée, pages administrées, retour à l'espace client
-//  POST {action:'start'}        → lien de connexion signé (agence)
-//  POST {action:'publish_now'}  → publie tout de suite un contenu validé sur la page (agence)
+//  POST {action:'start'}        → lien de connexion signé (agence, ou entreprise pour son projet)
+//  POST {action:'publish_now'}  → publie tout de suite un contenu validé sur la page (agence, ou entreprise pour son projet)
+//  POST {action:'posts'}        → derniers posts de la page, pour l'aperçu (agence ou client du projet)
 //  POST {cron:true}             → toutes les 5 min : publie les contenus validés arrivés à l'heure, rafraîchit la page
 // Secrets requis : FB_APP_SECRET (clé secrète de l'app Meta). FB_APP_ID a une valeur par défaut.
 // Optionnel : FB_CONFIG_ID (configuration Facebook Login for Business) — sinon les autorisations passent par « scope ».
@@ -301,10 +302,29 @@ Deno.serve(async (req) => {
   if (body.cron) return json({ ok: true, out: await cronRun() });
   const me = await whoAmI(req);
   if (!me) return json({ error: 'Non authentifié' }, 401);
-  if (!me.agency) return json({ error: 'Réservé à la vue agence' }, 403);
+  // L'agence pour ses clients ; une entreprise pour son propre projet, si l'option « meta_self » est ouverte
+  const mine = async (cid: string) => {
+    if (!cid) return false;
+    if (me.agency) return true;
+    if (me.client_id !== cid) return false;
+    const { data: c } = await admin.from('clients').select('meta_self,self_serve').eq('id', cid).maybeSingle();
+    return !!c?.meta_self && !c.self_serve;
+  };
+  if (body.action === 'posts') {
+    // Derniers posts de la page reliée, affichés dans l'espace (agence ou client du projet)
+    if (!me.agency && me.client_id !== body.client_id) return json({ error: 'Accès refusé' }, 403);
+    const { data: conn } = await admin.from('fb_connections').select('page_id,page_tokens').eq('client_id', body.client_id).maybeSingle();
+    const token = conn?.page_id ? (conn.page_tokens || {})[conn.page_id] : null;
+    if (!token) return json({ connected: false, posts: [] });
+    try {
+      const r = await fb('/' + conn!.page_id + '/published_posts', token, { fields: 'id,message,created_time,permalink_url,full_picture', limit: 6 });
+      return json({ connected: true, posts: r.data || [] });
+    } catch (e) { return json({ connected: true, posts: [], error: (e as Error).message }); }
+  }
   if (body.action === 'start') {
     if (!APP_SECRET) return json({ error: 'Le secret FB_APP_SECRET n’est pas encore enregistré dans Supabase' }, 400);
     if (!body.client_id) return json({ error: 'client_id manquant' }, 400);
+    if (!await mine(body.client_id)) return json({ error: 'Accès refusé' }, 403);
     const state = await signState({ c: body.client_id, u: me.id, e: Date.now() + 7 * 864e5 });
     const u = new URL('https://www.facebook.com/' + V + '/dialog/oauth');
     const q: Record<string, string> = { client_id: APP_ID, redirect_uri: REDIRECT, state, response_type: 'code', auth_type: 'rerequest' };
@@ -314,7 +334,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === 'publish_now') {
     const { data: it } = await admin.from('content_items').select('*').eq('id', body.id).single();
-    if (!it) return json({ error: 'Contenu introuvable' }, 404);
+    if (!it || !await mine(it.client_id)) return json({ error: 'Contenu introuvable' }, 404);
     if (it.status !== 'approved' && it.status !== 'published') return json({ error: 'Seuls les contenus validés peuvent être publiés' }, 400);
     if (it.fb_state === 'published') return json({ error: 'Déjà publié sur Facebook' }, 400);
     const { data: conn } = await admin.from('fb_connections').select('*').eq('client_id', it.client_id).maybeSingle();
