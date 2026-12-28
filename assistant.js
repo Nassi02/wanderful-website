@@ -20,7 +20,7 @@
   const WORKER_URL = "https://wanderful-assistant.marketingwanderful.workers.dev";
 
   // Endpoint Formspree (le même que ton formulaire de contact) → tu reçois un email.
-  const LEADS_URL = "https://formspree.io/f/xqabevew";
+  const LEADS_URL = "https://formspree.io/f/mgaydzzq";
 
   let logged = false;
   let idleTimer = null;
