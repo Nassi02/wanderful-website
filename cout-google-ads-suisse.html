@@ -202,6 +202,16 @@ footer{margin-top:76px;padding:54px 0 34px;}
 .crumbs a{color:var(--muted);text-decoration:underline;text-underline-offset:2px;}
 .guide-card h3 a{color:var(--plum);text-decoration:none;}
 .guide-card .more{display:inline-block;margin-top:12px;color:var(--violet);font-weight:600;text-decoration:none;}
+.est{background:#fff;border-radius:var(--r-lg);box-shadow:var(--shadow-card);padding:30px 30px 26px;}
+.est h3{font-size:23px;margin-bottom:6px;}.est>p{font-size:14px;color:var(--ink);font-weight:300;margin-bottom:18px;}
+.est label{display:block;font-size:13px;font-weight:500;color:var(--plum);margin-bottom:14px;}
+.est input,.est select{display:block;width:100%;margin-top:6px;font:400 16px 'Poppins',sans-serif;color:var(--plum);background:#F8F7FE;border:1px solid var(--lilac);border-radius:12px;padding:12px 14px;}
+.est input:focus,.est select:focus{outline:2px solid #5B3FD6;outline-offset:1px;}
+.est button{width:100%;justify-content:center;background:#5B3FD6;white-space:normal;}
+.est .note{font-size:12.5px;color:var(--muted);margin:12px 0 0;}.est .msg{font-size:14px;font-weight:500;margin-top:12px;}
+.article .est,.est{margin:28px 0 34px;border:1px solid rgba(141,126,242,.25);scroll-margin-top:110px;}
+.est h3{margin-top:0!important;}
+@media(max-width:600px){.est{padding:24px 20px 22px;}}
 </style>
 <link rel="canonical" href="https://wanderful-marketing.com/cout-google-ads-suisse.html">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -372,6 +382,18 @@ footer{margin-top:76px;padding:54px 0 34px;}
 <h2>Quel budget de départ ?</h2>
 <p>Pour un test sérieux, prévoyez un budget qui permette d'obtenir au moins une centaine de clics par mois sur vos recherches principales. Avec un clic à CHF 3, cela fait environ CHF 300 par mois ; avec un clic à CHF 8, environ CHF 800. Après un ou deux mois, on garde les mots-clés qui amènent des demandes et on coupe le reste.</p>
 
+  <form class="est" id="estimation" action="https://formspree.io/f/xqabevew" method="POST">
+    <h3>Et pour votre activité ?</h3>
+    <p>Recevez une estimation du coût par clic et du budget de départ. Gratuit, réponse sous 48h.</p>
+    <input type="hidden" name="sujet" value="Estimation Google Ads (guide coût Google Ads)">
+    <label>Votre activité et votre ville<input name="activite" required placeholder="Ex : physiothérapie à Pully"></label>
+    <label>Votre site internet (facultatif)<input name="site" placeholder="votre-site.ch"></label>
+    <label>Votre e-mail<input type="email" name="email" required autocomplete="email" placeholder="marie@entreprise.ch"></label>
+    <button type="submit" class="btn btn-primary">Recevoir mon estimation</button>
+    <p class="note">Vos données servent uniquement à vous répondre. <a href="politique-de-confidentialite.html" style="text-decoration:underline">Confidentialité</a></p>
+    <div class="msg" role="status"></div>
+  </form>
+
 <h2>Les frais de gestion</h2>
 <p>En plus du budget payé à Google, une agence facture la mise en place et le suivi. Chez Wanderful : <b>CHF 690 pour la mise en place, puis CHF 490 par mois</b> de gestion, budget publicitaire en plus et payé directement à Google, sur votre propre compte. Résultat obtenu pour une plateforme suisse de recrutement de soignants : des inscriptions via Google Ads à <b>moins de 3 CHF</b> l'une (<a href="carewell.html">voir l'étude de cas</a>).</p>
 
@@ -441,6 +463,16 @@ const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){e.t
 document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 const t=document.querySelector('.nav-toggle');const m=document.querySelector('.menu');
 if(t&&m)t.addEventListener('click',()=>{const open=getComputedStyle(m).display!=='none';m.style.display=open?'none':'flex';});
+</script>
+<script>
+(function(){
+  var f=document.getElementById('estimation');if(!f)return;var m=f.querySelector('.msg'),b=f.querySelector('button');
+  f.addEventListener('submit',function(e){e.preventDefault();b.disabled=true;m.textContent='Envoi en cours…';
+    fetch(f.action,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}}).then(function(r){
+      if(!r.ok)throw 0;f.reset();m.textContent='Merci ! Votre demande est bien arrivée. Réponse sous 48h.';
+    }).catch(function(){m.textContent="L'envoi n'a pas marché. Écrivez-nous à hello@wanderful-marketing.com.";}).then(function(){b.disabled=false;});
+  });
+})();
 </script>
 <script src="/assistant.js" defer></script>
 <script>
