@@ -37,6 +37,14 @@ function zurichDate(day: string, hm: string) {
 const londonHM = (d: Date) => new Intl.DateTimeFormat("fr-CH", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(d).replace(":", "h");
 const swissHM = (d: Date) => zParts(d).hm.replace(":", "h");
 
+// Un « Visuel » (images Bsport, e-mail, newsletter…) n'est pas une publication : jamais de rappel de post
+function isVisuel(it: any) {
+  const b = it.brief || {};
+  const has = (a: any) => Array.isArray(a) && a.map((x) => String(x).toLowerCase()).includes("visuel");
+  return has(b.nets) || has(b.chans) || String(it.platform || "").toLowerCase() === "visuel" || String(it.type || "").toLowerCase() === "visuel";
+}
+// Contenu déjà programmé dans Meta Business Suite : pas de « poste-le », juste « vérifie qu'il est en ligne » à l'heure prévue
+const isMbs = (it: any) => (it.brief || {}).mbs === true;
 function netsOf(it: any): string[] {
   // Un contenu = un réseau, d'après sa plateforme (les versions TikTok sont des contenus séparés ;
   // Facebook suit Instagram via le partage automatique Instagram -> Facebook)
@@ -88,7 +96,6 @@ async function sendMedia(chat: string, it: any, caption: string) {
   }
   const u = urls[0];
   const video = isVideo(u, it);
-  // Taille du fichier : <= 20 Mo envoyé par lien, <= 49 Mo téléchargé puis envoyé, au-delà lien de téléchargement
   let size = 0;
   try { const h = await fetch(u, { method: "HEAD" }); size = +(h.headers.get("content-length") || 0); } catch { /* ignore */ }
   if (size && size <= 20e6) {
@@ -106,9 +113,25 @@ async function sendMedia(chat: string, it: any, caption: string) {
   await tg("sendMessage", { chat_id: chat, text: `📎 Fichier trop lourd pour Telegram (${Math.round(size / 1e6)} Mo) : ${u}` });
 }
 
+async function sendCover(chat: string, it: any) {
+  const u = (it.brief || {}).cover_url;
+  if (!u) return;
+  const caption = "🖼 Couverture : enregistre-la, puis « Modifier la couverture » → « Ajouter depuis la pellicule ».";
+  try {
+    const blob = await (await fetch(u)).blob();
+    const fd = new FormData();
+    fd.append("chat_id", chat); fd.append("caption", caption);
+    fd.append("document", blob, (u.split("/").pop() || "couverture.png").split("?")[0]);
+    const r = await (await fetch(`${TG}/sendDocument`, { method: "POST", body: fd })).json();
+    if (r.ok) return;
+  } catch { /* on tente en photo */ }
+  await tg("sendPhoto", { chat_id: chat, photo: u, caption });
+}
+
 async function sendReminder(chat: string, it: any, n: string, at: Date, clientName: string) {
   const fileName = `${clientName} · ${NET_LABEL[n] || n}${it.type ? " · " + it.type : ""}`;
   await sendMedia(chat, it, fileName);
+  await sendCover(chat, it);
   const cap = capFor(it, n);
   const lines = [
     `🔔 <b>C'est l'heure · ${esc(clientName)}</b>`,
@@ -123,6 +146,23 @@ async function sendReminder(chat: string, it: any, n: string, at: Date, clientNa
     reply_markup: { inline_keyboard: [[{ text: "✅ Publié", callback_data: `done:${it.id}:${n}` }, { text: "⏰ Reporter de 30 min", callback_data: `snz:${it.id}:${n}` }]] },
   });
 }
+
+// Contenu programmé dans Meta Business Suite : à l'heure prévue, simple demande de vérification (rien à poster)
+async function sendCheck(chat: string, it: any, n: string, at: Date, clientName: string) {
+  const lines = [
+    `👀 <b>À vérifier · ${esc(clientName)}</b>`,
+    `<b>${esc(it.title || "")}</b> (${esc(it.type || "")})`,
+    `Programmé dans Meta Business Suite pour ${swissHM(at)} : <b>ne le poste pas</b>, vérifie juste qu'il est bien en ligne sur Instagram et sur Facebook (une seule fois, avec le lien s'il y en a un).`,
+    `\n<i>${swissHM(at)} Suisse · ${londonHM(at)} Londres</i>`,
+  ];
+  await tg("sendMessage", {
+    chat_id: chat, text: lines.join("\n"), parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "✅ C'est en ligne", callback_data: `done:${it.id}:${n}` }, { text: "⏰ Revérifier dans 30 min", callback_data: `snz:${it.id}:${n}` }]] },
+  });
+}
+
+const digestLine = (s: { it: any; n: string; at: Date }, cname: (id: string) => string) =>
+  `<b>${swissHM(s.at)}</b> · ${esc(cname(s.it.client_id))} · ${esc(NET_LABEL[s.n])}${s.n === "instagram" ? " (+ Facebook)" : ""}\n${esc(s.it.title || "")}${isMbs(s.it) ? " <i>(programmé, juste à vérifier)</i>" : s.it.status !== "approved" ? " <i>(pas encore validé)</i>" : ""}`;
 
 // ---------- tick (toutes les 5 min) ----------
 async function tick() {
@@ -141,10 +181,9 @@ async function tick() {
   const ev = (id: string, n: string, k: string) => (evs || []).find((e) => e.item_id === id && e.net === n && e.kind === k);
   const done: string[] = [];
 
-  // Liste (post x réseau) avec heure de publication
   const slots: { it: any; n: string; at: Date; day: string }[] = [];
   for (const it of items || []) {
-    if (!it.scheduled_at) continue;
+    if (!it.scheduled_at || isVisuel(it)) continue;
     const day = zParts(new Date(it.scheduled_at)).day;
     for (const n of netsOf(it)) slots.push({ it, n, at: zurichDate(day, timeFor(it, n, defs)), day });
   }
@@ -153,7 +192,7 @@ async function tick() {
   // 1. Programme du jour à 10h00 (heure suisse = 9h Londres)
   if (z.h === 10 && (await cfg("digest_day")) !== z.day) {
     const today = slots.filter((s) => s.day === z.day && !isPublished(s.it) && !ev(s.it.id, s.n, "done"));
-    const lines = today.map((s) => `<b>${swissHM(s.at)}</b> · ${esc(cname(s.it.client_id))} · ${esc(NET_LABEL[s.n])}${s.n === "instagram" ? " (+ Facebook)" : ""}\n${esc(s.it.title || "")}${s.it.status !== "approved" ? " <i>(pas encore validé)</i>" : ""}`);
+    const lines = today.map((s) => digestLine(s, cname));
     await tg("sendMessage", { chat_id: chat, parse_mode: "HTML", text: `☀️ <b>Programme du jour</b>\n\n${lines.length ? lines.join("\n\n") : "Rien à publier aujourd'hui."}\n\n<i>Je te renvoie chaque post à son heure.</i>` });
     await setCfg("digest_day", z.day); done.push("digest");
   }
@@ -171,27 +210,47 @@ async function tick() {
     await setCfg("eve_day", z.day); done.push("eve:" + seen.size);
   }
 
-  // 3. Rappels à l'heure + 4. relance si pas publié 30 min après
+  // 3. Rappels à l'heure (ou vérification si programmé dans Meta) + 4. relance 30 min après
   for (const s of slots) {
     if (s.it.status !== "approved" || isPublished(s.it) || ev(s.it.id, s.n, "done")) continue;
     const snz = ev(s.it.id, s.n, "snooze");
     const due = new Date(Math.max(s.at.getTime(), snz?.until ? new Date(snz.until).getTime() : 0));
     const age = now.getTime() - due.getTime();
+    const mbs = isMbs(s.it);
     if (age >= 0 && age < 6 * 36e5 && !ev(s.it.id, s.n, "remind")) {
-      await sendReminder(chat, s.it, s.n, s.at, cname(s.it.client_id));
+      if (mbs) await sendCheck(chat, s.it, s.n, s.at, cname(s.it.client_id));
+      else await sendReminder(chat, s.it, s.n, s.at, cname(s.it.client_id));
       await sb.from("tg_events").upsert({ item_id: s.it.id, net: s.n, kind: "remind", at: now.toISOString() });
-      done.push("remind:" + s.it.id + ":" + s.n);
+      done.push((mbs ? "check:" : "remind:") + s.it.id + ":" + s.n);
     } else if (age >= 30 * 6e4 && age < 24 * 36e5 && ev(s.it.id, s.n, "remind") && !ev(s.it.id, s.n, "late")) {
       await tg("sendMessage", {
         chat_id: chat, parse_mode: "HTML",
-        text: `⏳ <b>Relance</b> · ${esc(cname(s.it.client_id))}\n<b>${esc(s.it.title || "")}</b> (${esc(NET_LABEL[s.n])}) était prévu à ${swissHM(s.at)} et n'est pas marqué publié.`,
-        reply_markup: { inline_keyboard: [[{ text: "✅ C'est publié", callback_data: `done:${s.it.id}:${s.n}` }, { text: "⏰ Reporter de 30 min", callback_data: `snz:${s.it.id}:${s.n}` }]] },
+        text: mbs
+          ? `⏳ <b>Relance</b> · ${esc(cname(s.it.client_id))}\n<b>${esc(s.it.title || "")}</b> était programmé à ${swissHM(s.at)} dans Meta Business Suite : tu n'as pas encore confirmé qu'il est bien en ligne.`
+          : `⏳ <b>Relance</b> · ${esc(cname(s.it.client_id))}\n<b>${esc(s.it.title || "")}</b> (${esc(NET_LABEL[s.n])}) était prévu à ${swissHM(s.at)} et n'est pas marqué publié.`,
+        reply_markup: { inline_keyboard: [[{ text: mbs ? "✅ C'est en ligne" : "✅ C'est publié", callback_data: `done:${s.it.id}:${s.n}` }, { text: "⏰ Reporter de 30 min", callback_data: `snz:${s.it.id}:${s.n}` }]] },
       });
       await sb.from("tg_events").upsert({ item_id: s.it.id, net: s.n, kind: "late", at: now.toISOString() });
       done.push("late:" + s.it.id + ":" + s.n);
     }
   }
   return { ok: true, done };
+}
+
+async function markSameDayReel(it: any) {
+  if (String(it.type || "").toLowerCase() !== "story" || !/repartager le reel/i.test(it.title || "") || !it.scheduled_at) return 0;
+  const day = zParts(new Date(it.scheduled_at)).day;
+  const { data: reels } = await sb.from("content_items").select("id, platform, status, publish_state, type").eq("client_id", it.client_id).eq("type", "Reel")
+    .gte("scheduled_at", zurichDate(day, "00:00").toISOString()).lte("scheduled_at", zurichDate(day, "23:59").toISOString());
+  let k = 0;
+  for (const r of reels || []) {
+    if (isPublished(r) || netsOf(r)[0] !== "instagram") continue;
+    const nowIso = new Date().toISOString();
+    await sb.from("content_items").update({ status: "published", published_at: nowIso }).eq("id", r.id);
+    await sb.from("tg_events").upsert({ item_id: r.id, net: "instagram", kind: "done", at: nowIso });
+    k++;
+  }
+  return k;
 }
 
 // ---------- boutons Telegram ----------
@@ -209,7 +268,9 @@ async function onCallback(cb: any) {
     const doneNets = new Set((evs || []).map((e) => e.net));
     const all = netsOf(it).every((x) => doneNets.has(x));
     if (all) await sb.from("content_items").update({ status: "published", published_at: new Date().toISOString() }).eq("id", id);
-    await tg("answerCallbackQuery", { callback_query_id: cb.id, text: all ? "Marqué publié dans l'espace client ✅" : `${NET_LABEL[n]} noté ✅` });
+    let extra = 0;
+    try { if (all) extra = await markSameDayReel(it); } catch (e) { console.error(e); }
+    await tg("answerCallbackQuery", { callback_query_id: cb.id, text: all ? (extra ? "Story + Reel Instagram marqués publiés ✅" : "Marqué publié dans l'espace client ✅") : `${NET_LABEL[n]} noté ✅` });
     await tg("editMessageReplyMarkup", { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `✅ Publié · ${NET_LABEL[n]}`, callback_data: "noop" }]] } });
   } else if (act === "snz") {
     const until = new Date(Date.now() + 30 * 6e4);
@@ -218,7 +279,6 @@ async function onCallback(cb: any) {
     await tg("answerCallbackQuery", { callback_query_id: cb.id, text: `Je te le renvoie à ${swissHM(until)} (Suisse)` });
     await tg("editMessageReplyMarkup", { chat_id: chat, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `⏰ Reporté à ${swissHM(until)}`, callback_data: "noop" }]] } });
   } else if (act === "cli") {
-    // n = id du client choisi
     await sb.from("content_items").update({ client_id: n }).eq("id", id);
     const { data: c } = await sb.from("clients").select("name").eq("id", n).maybeSingle();
     await tg("answerCallbackQuery", { callback_query_id: cb.id, text: `Rangée chez ${c?.name || "ce client"}` });
@@ -301,9 +361,9 @@ async function forceDigest() {
   const items = (found || []).filter((i) => (clients || []).some((c) => c.id === i.client_id)); // espaces TikTok en libre-service exclus
   const rows: { at: Date; t: string }[] = [];
   for (const it of items || []) {
-    if (!it.scheduled_at || isPublished(it)) continue;
+    if (!it.scheduled_at || isPublished(it) || isVisuel(it)) continue;
     const day = zParts(new Date(it.scheduled_at)).day; if (day !== z.day) continue;
-    for (const n of netsOf(it)) { const at = zurichDate(day, timeFor(it, n, defs)); rows.push({ at, t: `<b>${swissHM(at)}</b> · ${esc(cname(it.client_id))} · ${esc(NET_LABEL[n])}${n === "instagram" ? " (+ Facebook)" : ""}\n${esc(it.title || "")}${it.status !== "approved" ? " <i>(pas encore validé)</i>" : ""}` }); }
+    for (const n of netsOf(it)) { const at = zurichDate(day, timeFor(it, n, defs)); rows.push({ at, t: digestLine({ it, n, at }, cname) }); }
   }
   rows.sort((a, b) => a.at.getTime() - b.at.getTime());
   await tg("sendMessage", { chat_id: chat, parse_mode: "HTML", text: `☀️ <b>Programme du jour</b>\n\n${rows.length ? rows.map((r) => r.t).join("\n\n") : "Rien à publier aujourd'hui."}` });
