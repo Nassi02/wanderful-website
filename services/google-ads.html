@@ -64,6 +64,20 @@
 <link rel="alternate" hreflang="x-default" href="https://wanderful-marketing.com/services/google-ads.html">
 <script src="/lang.js" defer></script>
 <!-- /i18n -->
+<style>
+.est{max-width:720px;margin:0 auto 72px;background:#fff;border:1px solid rgba(123,63,189,.18);border-radius:22px;padding:32px 34px 28px;box-shadow:0 14px 40px rgba(90,40,152,.10);scroll-margin-top:90px;}
+.svc-main .est h2{margin:0 0 6px;text-align:left;}
+.est>p{font-size:.95rem;line-height:1.6;color:var(--ts);opacity:.88;margin-bottom:18px;}
+.est label{display:block;font-size:.88rem;font-weight:600;color:var(--p2);margin-bottom:14px;}
+.est input:not([type=hidden]){display:block;width:100%;margin-top:6px;font:400 16px 'Outfit',sans-serif;color:var(--ts);background:#F8F6FF;border:1px solid #C9B4E6;border-radius:12px;padding:12px 14px;}
+.est input:focus{outline:2px solid var(--p1);outline-offset:1px;}
+.est button{width:100%;font:700 1rem 'Outfit',sans-serif;color:#fff;background:linear-gradient(135deg,var(--p3),var(--p1));border:0;border-radius:12px;padding:15px 20px;cursor:pointer;}
+.est button:focus-visible{outline:3px solid rgba(123,63,189,.45);outline-offset:3px;}
+.est button:disabled{opacity:.6;}
+.est .note{font-size:.82rem;margin:12px 0 0;}.est .note a{color:var(--p1);}
+.est .msg{font-weight:600;color:var(--p2);}.est .msg:not(:empty){margin-top:12px;}
+@media(max-width:600px){.est{padding:24px 20px 22px;}}
+</style>
 </head>
 <body>
 <div class="svc-page ga-page" data-color1="#D9D6F2" data-color2="#CFC3E8">
@@ -239,6 +253,20 @@
         </a>
       </div>
     </section>
+
+    <!-- ── Demande d'estimation ── -->
+    <form class="est" id="estimation" action="https://formspree.io/f/mgaydzzq" method="POST">
+      <h2>Et pour votre activité&nbsp;?</h2>
+      <p>Recevez une estimation du coût par clic et du budget de départ. Gratuit, réponse sous 48h.</p>
+      <input type="hidden" name="sujet" value="Estimation Google Ads (page service)">
+      <label>Votre activité et votre ville<input name="activite" required placeholder="Ex : physiothérapie à Pully"></label>
+      <label>Votre site internet (facultatif)<input name="site" placeholder="votre-site.ch"></label>
+      <label>Votre e-mail<input type="email" name="email" required autocomplete="email" placeholder="marie@entreprise.ch"></label>
+      <button type="submit">Recevoir mon estimation</button>
+      <p class="note">Vos données servent uniquement à vous répondre. <a href="../politique-de-confidentialite.html">Confidentialité</a></p>
+      <div class="msg" role="status"></div>
+    </form>
+
 
     <!-- ── Ce que Wanderful prend en charge ── -->
     <section class="ga-charge">
@@ -478,6 +506,16 @@
 
 </div>
 <script src="../services.js"></script>
+<script>
+(function(){
+  var f=document.getElementById('estimation');if(!f)return;var m=f.querySelector('.msg'),b=f.querySelector('button');
+  f.addEventListener('submit',function(e){e.preventDefault();b.disabled=true;m.textContent='Envoi en cours…';
+    fetch(f.action,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}}).then(function(r){
+      if(!r.ok)throw 0;f.reset();m.textContent='Merci ! Votre demande est bien arrivée. Réponse sous 48h.';
+    }).catch(function(){m.textContent="L'envoi n'a pas marché. Écrivez-nous à hello@wanderful-marketing.com.";}).then(function(){b.disabled=false;});
+  });
+})();
+</script>
 <script src="/assistant.js" defer></script>
 <script>
 /* parcours en quatre étapes : la ligne avance avec le scroll */
