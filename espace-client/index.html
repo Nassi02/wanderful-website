@@ -3752,7 +3752,7 @@ async function savePost(id){
   var cta=gv('pe_cta');if(cta)brief.cta=cta;
   var tags=gv('pe_tags');if(tags)brief.tags=tags;
   var ptime=gv('pe_time');if(/^\d{2}:\d{2}$/.test(ptime))brief.time=ptime;
-  if(editing){var it0=(state.data.content||[]).find(function(c){return String(c.id)===String(id);});if(it0&&it0.brief){['conducteur','conducteurNote','finalCut','finalCutNote','screenQuestions','screenQuestionsNote','motionDesign','nets','chans','caption_fb','caption_li','caption_tt','notes','rev','options','choice','choice_at','choice_ok','approved_at','ag_seen','moved','idea_note','format_note','goal','pub_note','mbs','fb_off','fb_link','fb_format','fb_media','fb_media_type','tiktok','inspiration','sound'].forEach(function(k){if(it0.brief[k]!=null&&brief[k]==null)brief[k]=it0.brief[k];});}}
+  if(editing){var it0=(state.data.content||[]).find(function(c){return String(c.id)===String(id);});if(it0&&it0.brief){var tenus=['obj','hook','body','montage','visual','cta','tags','time'];/* champs du formulaire ; tout le reste est gardé (réglages TikTok, maquette, source…) */Object.keys(it0.brief).forEach(function(k){if(tenus.indexOf(k)<0&&it0.brief[k]!=null&&brief[k]==null)brief[k]=it0.brief[k];});}}
   var week=gv('pe_week'),date=gv('pe_date');
   if(editing&&it0)moveMark(it0,brief,date||null);
   var row={client_id:state.client.id,type:gv('pe_type')||'Reel',title:title,status:gv('pe_status')||'idea',platform:gv('pe_platform')||null,pillar:gv('pe_pillar')||null,caption:(document.getElementById('pe_caption').value||null),week:(week?parseInt(week,10):null),scheduled_at:(date?date:null),brief:brief};
