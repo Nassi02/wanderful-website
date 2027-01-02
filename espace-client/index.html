@@ -2062,7 +2062,7 @@ function ttConnectBody(){
   if(!isAgencyView())return `<p class="muted" style="margin:8px 0 10px">Reliez votre propre compte TikTok pour publier vos vidéos d’ici. Vous choisissez les réglages de chaque vidéo et vous pouvez retirer l’accès à tout moment.</p><button class="sbtn ok" onclick="ttStart(true)">Connecter mon compte TikTok</button><div id="ttLink"></div>`;
   return `<ol class="cn-steps"><li>N’importe quel compte TikTok (personnel, créateur ou entreprise) peut être relié.</li>
   <li>Génère le lien de connexion de ce projet, puis connecte-toi (si tu as les accès du compte) ou envoie le message au client : <button class="sbtn ok" onclick="ttStart()">Générer le lien de connexion</button><div id="ttLink"></div></li>
-  <li>Une fois connecté, active la publication automatique dans « Réseaux & publication ».</li></ol><small class="muted">${TT_NOTE}</small>`;
+  <li>Une fois connecté, active la publication automatique dans « Réseaux & publication ».</li></ol>`;
 }
 function ttCard(){
   const tt=state.tt,ag=isAgencyView();
